@@ -113,7 +113,7 @@
       const names = [...new Set(all.map((p) => p.tex).filter(Boolean))];
       const imgs = {};
       await Promise.all(names.map((n) => loadImage(base + n).then((img) => { imgs[n] = img; })));
-      M.models[id] = { data, imgs, src: imgs, gpu: null, width: data.width || 1 };
+      M.models[id] = { data, imgs, pics: imgs, src: imgs, gpu: null, width: data.width || 1 };
       return true;
     } catch (e) {
       return false;
@@ -131,7 +131,7 @@
     const imgs = {};
     const same = new Map(); // azonos tartalmú textúrák (pl. a háló és a rig ugyanazt használja) csak egyszer
     for (const [n, img] of Object.entries(base.src)) imgs[n] = img && recolor(img, map || [], same);
-    M.models[id] = { data: base.data, imgs, gpu: null, width: base.width };
+    M.models[id] = { data: base.data, imgs, pics: imgs, gpu: null, width: base.width };
     return true;
   };
 
@@ -439,6 +439,8 @@
     }
   }
 
+  M.pickClip = pickClip;
+  M.decode = decode;
   M.animated = (id) => !!(M.models[id] && M.models[id].data.rig);
 
   // Forgatás: yaw a függőleges tengely körül, pitch előre-hátra, roll oldalra dőlés

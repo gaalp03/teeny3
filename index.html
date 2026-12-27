@@ -24,7 +24,9 @@
       -webkit-tap-highlight-color: transparent;
     }
     body { display: flex; align-items: center; justify-content: center; }
-    canvas { display: block; outline: none; image-rendering: auto; }
+    canvas { display: block; outline: none; image-rendering: auto; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+    #gl { z-index: 0; }
+    #game { z-index: 1; }
     #loading {
       position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
       color: #ffd23f; font: 28px 'TT3 Display', 'Trebuchet MS', sans-serif; letter-spacing: 1px;
@@ -33,6 +35,7 @@
 </head>
 <body>
   <div id="loading">Teeny Titans 3 töltődik…</div>
+  <canvas id="gl"></canvas>
   <canvas id="game" tabindex="0"></canvas>
 
   <script src="src/engine/util.js"></script>
@@ -45,6 +48,11 @@
   <script src="src/engine/save.js"></script>
   <script src="src/engine/custom.js"></script>
   <script src="src/engine/model3d.js"></script>
+
+  <script src="src/vendor/three.tt.js"></script>
+  <script src="src/g3/core3.js"></script>
+  <script src="src/g3/kit.js"></script>
+  <script src="src/g3/actor.js"></script>
 
   <script src="src/data/types.js"></script>
   <script src="src/data/moves.js"></script>
@@ -61,6 +69,12 @@
   <script src="src/art/tiles.js"></script>
   <script src="src/art/buildings.js"></script>
   <script src="src/art/backdrops.js"></script>
+
+  <script src="src/g3/buildings3.js"></script>
+  <script src="src/g3/city3.js"></script>
+  <script src="src/g3/vfx3.js"></script>
+  <script src="src/g3/arena3.js"></script>
+  <script src="src/g3/stages3.js"></script>
 
   <script src="src/scenes/title.js"></script>
   <script src="src/scenes/world.js"></script>
