@@ -20,8 +20,11 @@
   TT.view = { k: 1, left: 0, top: 0, cssW: TT.W, cssH: TT.H, fullW: TT.W, fullH: TT.H };
   const MAX_ASPECT = 2.4, MIN_ASPECT = 1.3;
 
+  // Címbetű a nagy feliratokhoz, jól olvasható szövegbetű a kicsikhez (TT.font mérettől függően választ)
   const FONT = "'TT3 Display', 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif";
+  const FONT_TEXT = "'TT3 Text', 'Trebuchet MS', sans-serif";
   TT.FONT = FONT;
+  TT.DISPLAY_FROM = 23;
 
   let canvas, ctx;
   let fade = { a: 1, state: 'in', next: null, params: null, speed: 3 };
@@ -277,8 +280,9 @@
     return c;
   };
 
-  TT.font = function (size) {
-    return `${size}px ${FONT}`;
+  TT.font = function (size, display) {
+    const d = display != null ? display : size >= TT.DISPLAY_FROM;
+    return d ? `${size}px ${FONT}` : `${(size * 1.04).toFixed(1)}px ${FONT_TEXT}`;
   };
 
   document.addEventListener('visibilitychange', () => {

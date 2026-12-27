@@ -349,7 +349,7 @@
           if (uSnow > 0.0) {
             float sn = smoothstep(${o.ground ? '0.75, 0.92' : '0.45, 0.75'}, ttN.y) * uSnow * step(vFx.x, 0.001);
             sn *= ${o.snowK || '1.0'};
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.86, 0.95), sn * 0.92);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.85, 0.96), saturate(sn) * 0.94);
           }
           vec4 ttL = texture2D(uLm, (vWp.xz - uLmS.xy) * uLmS.zw);
           float ttAo = mix(1.0, ttL.a, uAoK * (1.0 - smoothstep(0.0, 0.9, vWp.y)));
@@ -539,7 +539,7 @@
   // Három napszak-kulcs keverése: d = 0 nappal, 0.5 alkony, 1 éj
   const KEYS = [
     { top: '#2f86ec', mid: '#7cc6ff', low: '#dff3ff', fog: '#bfe3fb', sun: '#fff0cf', sunI: 3.1, sky: '#bfe0ff', gnd: '#a99a86', hemi: 1.55, dir: [-0.52, 0.86, 0.5], cloud: '#ffffff', expo: 1.0, water: ['#1f8fd6', '#46d0dc'], gain: [1.02, 1.0, 0.98] },
-    { top: '#4a3f9e', mid: '#ff8f6b', low: '#ffd08a', fog: '#f0a07c', sun: '#ff9d5c', sunI: 2.7, sky: '#c79ad8', gnd: '#8a5f6a', hemi: 1.15, dir: [-0.85, 0.42, 0.42], cloud: '#ffc3a8', expo: 1.02, water: ['#3a5fae', '#ff9f86'], gain: [1.06, 0.99, 0.96] },
+    { top: '#4a3f9e', mid: '#ff8f6b', low: '#ffd08a', fog: '#e9a68c', sun: '#ffbd80', sunI: 3.3, sky: '#b9b4f2', gnd: '#a08690', hemi: 1.6, dir: [-0.85, 0.42, 0.42], cloud: '#ffc3a8', expo: 1.02, water: ['#3a5fae', '#e89a92'], gain: [1.04, 1.0, 0.97] },
     { top: '#070a26', mid: '#16235c', low: '#2f4c94', fog: '#1b2c62', sun: '#9db8ff', sunI: 1.15, sky: '#6f86dd', gnd: '#2a2550', hemi: 0.95, dir: [0.45, 0.82, 0.42], cloud: '#3a4a86', expo: 1.08, water: ['#0d2560', '#2a6aa8'], gain: [0.98, 1.0, 1.08] },
   ];
   K.dayKeys = function (d) {

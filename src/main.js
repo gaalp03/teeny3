@@ -5,7 +5,7 @@
     TT.store.load();
     try {
       await Promise.race([
-        document.fonts.load(TT.font(20), 'aőű'),
+        Promise.all([document.fonts.load(TT.font(16), 'aőű'), document.fonts.load(TT.font(40), 'aőű')]),
         new Promise((r) => setTimeout(r, 1500)),
       ]);
     } catch (e) { /* tartalék betűtípus */ }

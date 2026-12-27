@@ -125,6 +125,8 @@
       }
       this.cam = { x: 0, y: 0 };
       this.snapCam();
+      this.snap3 = true;
+      this.heading = null;
       this.t = 0;
       this.showMap = false;
       this.joy = null;
@@ -794,7 +796,8 @@
       const n = W.toys.filter((x) => s.toys[x.id]).length;
       TT.audio.sfx('found');
       TT.ui.toast(`Silkie játéka: ${t.name} (${n}/${W.toys.length})`, { color: '#ff9ecd' });
-      TT.fx.burst(t.x * W.TS - this.cam.x, t.y * W.TS - this.cam.y - 10, 14, { color: '#ff9ecd', shape: 'star', speed: 180, size: 6, life: 0.6, layer: 1 });
+      const fp = this.at2d(t.x * W.TS, t.y * W.TS, 0.4);
+      TT.fx.burst(fp.x, fp.y, 14, { color: '#ff9ecd', shape: 'star', speed: 180, size: 6, life: 0.6, layer: 1 });
       if (n === W.toys.length) setTimeout(() => TT.ui.toast('Mind megvan! Vidd vissza Silkie-nek a Toronyhoz!', { color: '#ff9ecd', dur: 4 }), 900);
     },
 
@@ -814,7 +817,8 @@
       const n = Object.keys(st.found).length;
       TT.audio.sfx('found');
       TT.ui.toast(`${ev.itemName}: ${n}/${ev.spots.length}`, { color: ev.color });
-      TT.fx.burst(it.x * W.TS - this.cam.x, it.y * W.TS - this.cam.y - 10, 14, { color: ev.color, shape: 'star', speed: 180, size: 6, life: 0.6, layer: 1 });
+      const fp = this.at2d((it.x + 0.5) * W.TS, (it.y + 0.5) * W.TS, 0.4);
+      TT.fx.burst(fp.x, fp.y, 14, { color: ev.color, shape: 'star', speed: 180, size: 6, life: 0.6, layer: 1 });
       if (n >= ev.spots.length) {
         st.done = true;
         s.coins += ev.coins;
@@ -925,7 +929,8 @@
         TT.audio.sfx('coin');
         TT.ui.toast(`+${h.coins} érme!`);
         TT.checkAch();
-        TT.fx.burst(h.x * W.TS - this.cam.x, h.y * W.TS - this.cam.y - 10, 12, { color: '#ffd23f', shape: 'star', speed: 180, size: 6, life: 0.6, layer: 1 });
+        const fp = this.at2d(h.x * W.TS, h.y * W.TS, 0.4);
+        TT.fx.burst(fp.x, fp.y, 12, { color: '#ffd23f', shape: 'star', speed: 180, size: 6, life: 0.6, layer: 1 });
       }
     },
 
@@ -1036,10 +1041,10 @@
     // ---------- Frissítés ----------
     touchLayout() {
       return {
-        a: { x: TT.W - 120, y: TT.H - 128, r: 48 },
-        menu: { x: TT.W - 66, y: 12, w: 54, h: 46 },
-        map: { x: TT.W - 128, y: 12, w: 54, h: 46 },
-        quest: { x: 12, y: 58, w: 150, h: 32 },
+        a: { x: TT.R - 104, y: TT.BOT - 112, r: 50 },
+        menu: { x: TT.R - 76, y: TT.TOP + 14, w: 58, h: 48 },
+        map: { x: TT.R - 142, y: TT.TOP + 14, w: 58, h: 48 },
+        quest: { x: TT.L + 18, y: TT.TOP + 60, w: 142, h: 30 },
       };
     },
 
@@ -1094,7 +1099,7 @@
       let jx = 0, jy = 0;
       for (const tp of I.taps) {
         const onQuest = tp.x < L.quest.x + L.quest.w && tp.y < L.quest.y + L.quest.h;
-        if (tp.x < TT.W * 0.5 && tp.y > 70 && !onQuest && !this.joy) this.joy = { id: tp.id, ox: tp.x, oy: tp.y, x: tp.x, y: tp.y };
+        if (tp.x < TT.W * 0.5 && tp.y > TT.TOP + 70 && !onQuest && !this.joy) this.joy = { id: tp.id, ox: tp.x, oy: tp.y, x: tp.x, y: tp.y };
       }
       if (this.joy) {
         const ptr = I.pointers.get(this.joy.id);
@@ -1137,7 +1142,8 @@
         TT.audio.voiceFrom(U.shuffle(TT.save.team.slice()), 'idle', 1);
       }
       if (pl.moving) {
-        const run = I.act('run') || mag > 0.95 && (jx || jy);
+        const run = !!(I.act('run') || mag > 0.95 && (jx || jy));
+        this.running = run;
         const sp = (run ? 230 : 150) * Math.min(1, mag);
         const nx = (mx / Math.max(1, mag)) * sp * dt, ny = (my / Math.max(1, mag)) * sp * dt;
         if (Math.abs(mx) > Math.abs(my)) pl.dir = mx > 0 ? 'right' : 'left';
@@ -1211,8 +1217,188 @@
       s.pos = { x: pl.x / TS, y: pl.y / TS };
     },
 
+    // ---------- 3D város ----------
+    stage3d() {
+      const G = TT.g3;
+      if (!G || !G.enabled()) return null;
+      const C = G.city();
+      if (!this.view3 || this.view3.scene !== C.scene) {
+        this.view3 = { scene: C.scene, camera: C.camera, post: C.post, onTier: (q) => C.onTier(q), update: (dt) => this.sync3d(dt) };
+      }
+      return this.view3;
+    },
+    is3d() {
+      return !!(TT.g3 && TT.g3.stage && TT.g3.stage === this.view3);
+    },
+
+    // világbeli hely (képpont-koordináta, h: magasság egységben) → a 2D réteg pontja
+    at2d(x, y, h) {
+      if (!this.is3d()) return { x: x - this.cam.x, y: y - this.cam.y - (h || 0) * 48, s: 32, front: true };
+      const C = TT.g3.city(), TS = W.TS;
+      return TT.g3.project(x / TS, C.standY(x / TS, y / TS) + (h || 0), y / TS, C.camera);
+    },
+
+    // a játékállapot átvitele a 3D színpadra (minden képkockában)
+    sync3d(dt) {
+      const G = TT.g3, C = G.city(), TS = W.TS, HEAD = G.HEAD;
+      const pl = this.pl, s = TT.save;
+      const px = pl.x / TS, pz = pl.y / TS;
+      const weather = TT.weatherNow();
+      const xmas = !!(this.ev && this.ev.id === 'xmas');
+      // kamera: követi a játékost; párbeszédnél ráközelít a beszélgetőkre
+      const g = C.goal;
+      const talk = TT.ui.overlayActive() && this.prompt && this.prompt.kind === 'npc' && U.dist(this.prompt.x, this.prompt.y, pl.x, pl.y) < 80 ? this.prompt.n : null;
+      if (talk) {
+        g.x = (px + talk.x) / 2;
+        g.z = (pz + talk.y) / 2 + 0.55;
+        g.y = 0.35;
+        g.dist = 8.2;
+        g.pitch = 0.36;
+        g.yaw = (talk.x > px ? -1 : 1) * 0.2;
+      } else {
+        g.x = U.clamp(px, 7, W.MW - 7);
+        g.z = U.clamp(pz - 0.9, 3, 66);
+        g.y = 0.9;
+        g.dist = 15;
+        g.pitch = 0.6;
+        g.yaw = 0;
+      }
+      if (this.snap3) {
+        this.snap3 = false;
+        C.snap();
+      } else C.placeCam(dt);
+      C.tick(dt, {
+        dark: this.darkness(), storm: weather === 'storm' ? 1 : weather === 'rain' ? 0.55 : 0, rain: weather !== 'clear' && !xmas, snow: xmas,
+        portal: !!s.beaten.trigon,
+      });
+      const near = (x, z, m) => Math.abs(x - C.look.x) < 13 + (m || 0) && z - C.look.z < 8 + (m || 0) && C.look.z - z < 17 + (m || 0);
+
+      // játékos: a tényleges haladási irányba fordul
+      if (this.lastPos) {
+        const mx = pl.x - this.lastPos.x, my = pl.y - this.lastPos.y;
+        if (pl.moving && Math.hypot(mx, my) > 0.2) this.heading = Math.atan2(mx, my);
+        else if (pl.moving || this.heading == null || this.lastPos.dir !== pl.dir) this.heading = HEAD[pl.dir];
+      }
+      this.lastPos = { x: pl.x, y: pl.y, dir: pl.dir };
+      const A = C.actor('player', 'robin', { paint: TT.paintOf('robin'), rim: 0.6 });
+      A.setPaint(TT.paintOf('robin'));
+      const run = pl.moving && this.running;
+      C.place(A, px, pz, dt, { heading: this.heading != null ? this.heading : HEAD[pl.dir], moving: pl.moving, walk: pl.walk * 0.9, run });
+      if (pl.moving) {
+        this.dustT = (this.dustT || 0) - dt;
+        if (this.dustT <= 0) {
+          this.dustT = run ? 0.12 : 0.24;
+          const v = W.tile(Math.floor(px), Math.floor(pz));
+          const c = v === W.T.SAND ? '#ffe9b8' : v === W.T.GRASS ? '#cfeaa8' : '#e6e0f2';
+          C.vfx.emit({ x: px, y: 0.1, z: pz + 0.05, n: run ? 2 : 1, r: 0.15, f: 'smoke', add: false, color: c, up: 0.45, speed: 0.5, life: 0.45, size: 0.22, size1: 0.5, a: 0.5 });
+        }
+      }
+      C.setHole(px, 1.0, pz, dt);
+
+      // kiskedvenc
+      if (this.pet) {
+        const p = this.pet;
+        const P = C.actor('pet', PETS[p.key].id, { h: 0.8 });
+        C.place(P, p.x / TS, p.y / TS, dt, { heading: HEAD[p.dir], moving: p.moving, walk: p.walk * 0.8, run: true });
+      }
+      // NPC-k
+      for (const n of W.npcs) {
+        if (!this.npcVisible(n) || !near(n.x, n.y)) continue;
+        const st = this.npcState[n.id];
+        const a = C.actor('npc:' + n.id, n.who, { h: n.who === 'silkie' ? 1.05 : 1.72 });
+        const toPl = Math.hypot(pl.x - n.x * TS, pl.y - n.y * TS) < 110;
+        C.place(a, n.x, n.y, dt, { heading: toPl ? Math.atan2(px - n.x, pz - n.y) : HEAD[st.face || 'down'], turn: 6 });
+      }
+      // járőrök
+      for (const pt of this.patrols) {
+        if (!pt.visible || !near(pt.x / TS, pt.y / TS)) {
+          pt.lx = null;
+          continue;
+        }
+        const a = C.actor('pat:' + pt.def.id, 'mintguard', {});
+        if (pt.lx != null && Math.hypot(pt.x - pt.lx, pt.y - pt.ly) > 0.05) pt.hd = Math.atan2(pt.x - pt.lx, pt.y - pt.ly);
+        pt.lx = pt.x;
+        pt.ly = pt.y;
+        C.place(a, pt.x / TS, pt.y / TS, dt, { heading: pt.hd || 0, moving: true, walk: pt.walk, run: pt.chase });
+      }
+      // autók
+      if (C.carOwner !== this.cars) {
+        for (const m of C.cars) C.scene.remove(m);
+        C.cars = this.cars.map((c) => C.carMesh(c));
+        C.carOwner = this.cars;
+      }
+      this.cars.forEach((c, i) => {
+        const p = this.carXY(c), m = C.cars[i];
+        m.visible = near(p.x / TS, p.y / TS, 3);
+        if (!m.visible) return;
+        m.position.set(p.x / TS, 0.01 + Math.abs(Math.sin(c.pos * 0.11)) * 0.012, p.y / TS);
+        m.rotation.y = c.lane.axis === 'x' ? (c.lane.dir > 0 ? 0 : Math.PI) : c.lane.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+      });
+      // kapuk, rejtett tárgyak, játékok, eseménytárgyak
+      for (const q of C.gateMeshes) q.m.visible = this.gateLocked(q.g);
+      for (const h of W.hidden) {
+        if (s.found[h.id] || !near(h.x, h.y)) continue;
+        C.item('h:' + h.id, h.fig ? 'star' : 'coin', h.x, h.y, { glow: h.fig ? '#fff2a0' : '#ffd23f' });
+      }
+      for (const t of W.toys) if (this.toyActive(t) && near(t.x, t.y)) C.item('t:' + t.id, 'heart', t.x, t.y, { glow: '#ff8cc8' });
+      const evk = this.ev && this.ev.id === 'halloween' ? 'pumpkin' : 'gift';
+      for (const it of this.eventItems()) if (near(it.x, it.y)) C.item('e:' + it.i, evk, it.x + 0.5, it.y + 0.5, { glow: this.ev.color });
+      if (evk === 'pumpkin') {
+        for (const b of W.buildings) {
+          if (b.door && near(b.door[0], b.door[1])) for (const sd of [-1, 1]) C.item('p:' + b.id + sd, 'pumpkin', b.door[0] + sd * 1.4, b.door[1] + 0.1, { still: true, y: 0.25, ry: sd * -0.3 });
+        }
+      }
+      C.endFrame(dt);
+    },
+
+    // a 2D rétegre kerülő jelzések a 3D város fölött
+    drawMarks(ctx) {
+      const TS = W.TS, pl = this.pl;
+      for (const n of W.npcs) {
+        if (!this.npcVisible(n)) continue;
+        const st = this.npcState[n.id];
+        const need = n.trainer && !TT.save.beaten[n.trainer];
+        if (!need && !st.emote) continue;
+        if (Math.abs(n.x * TS - pl.x) > 460 || Math.abs(n.y * TS - pl.y) > 480) continue;
+        const fig = TT.FIG[n.who] || TT.NPC_LOOKS[n.who];
+        const hh = (n.who === 'silkie' ? 1.05 : 1.72) * ((fig && fig.look && fig.look.scale) || 1);
+        const p = this.at2d(n.x * TS, n.y * TS, hh + 0.38);
+        if (!p.front || p.x < TT.L - 30 || p.x > TT.R + 30 || p.y < TT.TOP - 30 || p.y > TT.BOT + 30) continue;
+        if (need) D.badge(ctx, p.x, p.y + Math.sin(TT.time * 5 + n.x) * 3, '!', { color: '#ff3d5a', r: U.clamp(p.s * 0.27, 11, 18) });
+        else {
+          const t = st.emote.t;
+          const bw = Math.max(28, D.measure(ctx, st.emote.e, 17) + 18);
+          ctx.save();
+          ctx.globalAlpha = U.clamp(Math.min(1, t / 0.2, (2.4 - t) / 0.3), 0, 1);
+          D.bubble(ctx, p.x - bw / 2, p.y - 20 - t * 3, bw, 28);
+          D.text(ctx, st.emote.e, p.x, p.y - 5 - t * 3, { size: 17, align: 'center', color: '#2b1e5c', stroke: false });
+          ctx.restore();
+        }
+      }
+      for (const pt of this.patrols) {
+        if (!pt.visible || !pt.chase) continue;
+        const p = this.at2d(pt.x, pt.y, 2.15);
+        D.badge(ctx, p.x, p.y + Math.sin(TT.time * 12) * 2, '!', { color: '#ff3d5a', r: 14 });
+      }
+      // épületnevek a közeli ajtók fölött
+      for (const b of W.buildings) {
+        if (!b.door || !b.name) continue;
+        if (U.dist(pl.x, pl.y, b.door[0] * TS, b.door[1] * TS) >= 130 || (this.prompt && this.prompt.kind === 'door' && this.prompt.b === b)) continue;
+        const p = this.at2d(b.door[0] * TS, b.door[1] * TS, 2.4);
+        D.tag(ctx, b.name, p.x, p.y, { size: 16 });
+      }
+    },
+
     // ---------- Rajzolás ----------
     draw(ctx) {
+      if (this.is3d()) {
+        this.drawMarks(ctx);
+        TT.fx.draw(ctx, 0);
+        this.drawPrompt(ctx);
+        this.drawHud(ctx);
+        TT.fx.draw(ctx, 1);
+        return;
+      }
       const TS = W.TS;
       const cx = Math.round(this.cam.x), cy = Math.round(this.cam.y);
       ctx.fillStyle = '#2f8fd8';
@@ -1312,7 +1498,7 @@
         }
       }
       TT.fx.draw(ctx, 0);
-      this.drawPrompt(ctx, cx, cy);
+      this.drawPrompt(ctx);
       this.drawHud(ctx);
       TT.fx.draw(ctx, 1);
     },
@@ -1359,7 +1545,7 @@
         TT.store.write();
         TT.audio.sfx(PETS[key].sfx);
         setTimeout(() => TT.audio.sfx('coin'), 350);
-        const sx = p.x - this.cam.x, sy = p.y - this.cam.y;
+        const sp2 = this.at2d(p.x, p.y, 0.2), sx = sp2.x, sy = sp2.y;
         TT.fx.text(sx, sy - 50, `${PETS[key].name} talált +${coins}`, { color: '#ffd23f', tsize: 18, vy: -50, layer: 1 });
         TT.fx.burst(sx, sy - 20, 10, { colors: ['#ffd23f', '#fff6d8'], shape: 'star', speed: 140, size: 5, life: 0.6, layer: 1 });
       }
@@ -1537,24 +1723,20 @@
       ctx.restore();
     },
 
-    drawPrompt(ctx, cx, cy) {
+    drawPrompt(ctx) {
       const p = this.prompt;
       if (!p || TT.ui.overlayActive()) return;
-      let x = p.x - cx, y = p.y - cy - 80;
-      let label = 'Beszélj';
+      let label = 'Beszélj', h = 1.95;
       if (p.kind === 'door') {
-        label = 'Belépés';
-        y = p.y - cy - 46;
+        label = p.b.name ? p.b.name : 'Belépés';
+        h = 2.45;
       } else if (p.kind === 'hidden') {
         label = 'Felvesz';
-        y = p.y - cy - 40;
+        h = 1.2;
       } else if (p.n.trainer) label = TT.save.beaten[p.n.trainer] ? 'Visszavágó' : 'Harc!';
-      const touch = TT.input.isTouch();
-      const w = D.measure(ctx, label, 16) + (touch ? 22 : 46);
-      const b = Math.sin(TT.time * 6) * 2;
-      D.panel(ctx, x - w / 2, y - 16 + b, w, 30, { fill: '#fdf6e3', r: 10, lw: 2.5, shadow: false });
-      if (!touch) D.keycap(ctx, 'E', x - w / 2 + 18, y - 1 + b, { size: 12, color: '#ffd23f' });
-      D.text(ctx, label, touch ? x : x + 12, y + b, { size: 16, align: 'center', color: '#1b1140', stroke: false });
+      const q = this.at2d(p.x, p.y, h);
+      const need = p.kind === 'npc' && p.n.trainer && !TT.save.beaten[p.n.trainer];
+      D.tag(ctx, label, q.x, q.y - (need ? 26 : 0) + Math.sin(TT.time * 6) * 2, { size: 17, key: TT.input.isTouch() ? null : 'E', color: '#ffd23f' });
     },
 
     // a képernyőn kívüli célra mutató sárga nyíl a képernyő szélén
@@ -1562,13 +1744,15 @@
       const goal = TT.objectiveTarget();
       if (!goal || this.showMap || TT.ui.overlayActive()) return;
       const TS = W.TS;
-      const gx = goal.x * TS - this.cam.x, gy = goal.y * TS - this.cam.y;
+      const gp = this.at2d(goal.x * TS, goal.y * TS, 1);
       const m = 40;
-      if (gx > m && gx < TT.W - m && gy > m + 60 && gy < TT.H - m) return;
+      const far = Math.hypot(goal.x * TS - this.pl.x, goal.y * TS - this.pl.y);
+      if (gp.front && gp.x > TT.L + m && gp.x < TT.R - m && gp.y > TT.TOP + m + 60 && gp.y < TT.BOT - m) return;
       const cx = TT.W / 2, cy = TT.H / 2;
-      const ang = Math.atan2(gy - cy, gx - cx);
+      const ang = Math.atan2((goal.y * TS - this.pl.y) * 0.8, goal.x * TS - this.pl.x);
       // a képernyő szélére vetítve (a felső sávot és az alsó gombokat kihagyva)
-      const hw = TT.W / 2 - 46, hh = TT.H / 2 - 70;
+      const hw = TT.VW / 2 - 50, hh = TT.VH / 2 - 76;
+      void far;
       const t = Math.min(hw / Math.abs(Math.cos(ang) || 1e-6), hh / Math.abs(Math.sin(ang) || 1e-6));
       const ax = cx + Math.cos(ang) * t, ay = cy + 10 + Math.sin(ang) * t;
       const bob = Math.sin(TT.time * 5) * 4;
@@ -1576,100 +1760,128 @@
       ctx.translate(ax + Math.cos(ang) * bob, ay + Math.sin(ang) * bob);
       ctx.rotate(ang);
       ctx.beginPath();
-      ctx.moveTo(22, 0);
-      ctx.lineTo(-10, -15);
-      ctx.lineTo(-4, 0);
-      ctx.lineTo(-10, 15);
+      ctx.moveTo(24, 0);
+      ctx.lineTo(-12, -17);
+      ctx.lineTo(-5, 0);
+      ctx.lineTo(-12, 17);
       ctx.closePath();
-      ctx.fillStyle = '#ffd23f';
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#1d1433';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 9;
+      ctx.strokeStyle = 'rgba(18,10,52,0.85)';
       ctx.stroke();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.fillStyle = '#ffb000';
+      ctx.fill();
       ctx.restore();
     },
 
     drawHud(ctx) {
       const s = TT.save;
       this.drawGoalArrow(ctx);
+      const L = this.touchLayout();
       // érme
-      D.panel(ctx, 12, 12, 150, 40, { fill: '#2b1e5c', r: 12, lw: 2.5 });
-      D.coin(ctx, 34, 32, 12);
-      D.text(ctx, U.fmt(s.coins), 54, 33, { size: 22, color: '#ffd23f' });
+      const cw = Math.max(118, D.measure(ctx, U.fmt(s.coins), 24) + 66);
+      D.skew(ctx, TT.L + 18, TT.TOP + 14, cw, 38, 10, 7);
+      ctx.fillStyle = 'rgba(18,10,52,0.86)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.stroke();
+      D.coin(ctx, TT.L + 42, TT.TOP + 33, 13);
+      D.text(ctx, U.fmt(s.coins), TT.L + 62, TT.TOP + 34, { size: 24, color: '#ffe066' });
       // napi küldetések
       const qs = TT.questSummary();
       if (qs) {
         const all = qs.done >= qs.total;
-        const Lq = this.touchLayout().quest;
-        D.panel(ctx, Lq.x, Lq.y, Lq.w, Lq.h, { fill: all ? '#2f6a3a' : '#2b1e5c', r: 10, lw: 2.5 });
-        D.star(ctx, Lq.x + 18, Lq.y + 16, 10, 4.5, 5);
-        ctx.fillStyle = all ? '#ffd23f' : '#9be7ff';
+        const Lq = L.quest;
+        D.skew(ctx, Lq.x, Lq.y, Lq.w, Lq.h, 8, 6);
+        ctx.fillStyle = all ? 'rgba(12,110,62,0.9)' : 'rgba(18,10,52,0.86)';
         ctx.fill();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = '#120a2c';
+        ctx.strokeStyle = all ? '#7bff9b' : 'rgba(255,255,255,0.35)';
         ctx.stroke();
-        D.text(ctx, `Napi ${qs.done}/${qs.total}`, Lq.x + 34, Lq.y + 17, { size: 16, color: all ? '#7bff6b' : '#ffffff', lw: 3 });
-        if (!TT.input.isTouch()) D.keycap(ctx, 'Q', Lq.x + Lq.w - 16, Lq.y + 16, { size: 10 });
+        for (let i = 0; i < qs.total; i++) {
+          D.star(ctx, Lq.x + 20 + i * 19, Lq.y + 15.5, 8, 3.6, 5);
+          ctx.fillStyle = i < qs.done ? '#ffd23f' : 'rgba(255,255,255,0.25)';
+          ctx.fill();
+        }
+        D.text(ctx, 'Napi', Lq.x + 20 + qs.total * 19, Lq.y + 16, { size: 15, color: '#ffffff', stroke: false });
+        if (!TT.input.isTouch()) D.keycap(ctx, 'Q', Lq.x + Lq.w - 18, Lq.y + 15, { size: 10 });
       }
-      // cél
+      // cél: „küldetés” szalag
       const obj = TT.objective();
-      ctx.save();
-      const lines = D.wrap(ctx, obj, 520, 16);
-      const ow = Math.min(560, Math.max(...lines.map((l) => D.measure(ctx, l, 16))) + 30);
-      D.panel(ctx, TT.W / 2 - ow / 2, 12, ow, 16 + lines.length * 20, { fill: 'rgba(43,30,92,0.88)', grad: false, r: 12, lw: 2.5 });
-      lines.forEach((l, i) => D.text(ctx, l, TT.W / 2, 31 + i * 20, { size: 16, align: 'center', color: '#fff8e0', lw: 3 }));
-      ctx.restore();
-      // gombok
-      const L = this.touchLayout();
-      D.button(ctx, L.menu.x, L.menu.y, L.menu.w, L.menu.h, '', { color: '#6c5ce7', r: 10 });
-      for (let i = 0; i < 3; i++) {
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(L.menu.x + 15, L.menu.y + 13 + i * 8, 24, 4);
-      }
-      if (TT.wheelReady && TT.wheelReady() && s.flags.tutorial) {
-        // a Menüben ma még pörgethető a szerencsekerék
-        const bx = L.menu.x + L.menu.w - 2, by = L.menu.y + 2 + Math.sin(TT.time * 5) * 2;
-        ctx.beginPath();
-        ctx.arc(bx, by, 10, 0, Math.PI * 2);
-        ctx.fillStyle = '#ff4f4f';
-        ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = '#120a2c';
-        ctx.stroke();
-        D.text(ctx, '!', bx, by + 1, { size: 15, align: 'center', color: '#ffffff', lw: 3 });
-      }
-      D.button(ctx, L.map.x, L.map.y, L.map.w, L.map.h, '', { color: '#3fa7ff', r: 10 });
-      ctx.save();
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 3;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(L.map.x + 12, L.map.y + 14);
-      ctx.lineTo(L.map.x + 22, L.map.y + 10);
-      ctx.lineTo(L.map.x + 32, L.map.y + 14);
-      ctx.lineTo(L.map.x + 42, L.map.y + 10);
-      ctx.lineTo(L.map.x + 42, L.map.y + 32);
-      ctx.lineTo(L.map.x + 32, L.map.y + 36);
-      ctx.lineTo(L.map.x + 22, L.map.y + 32);
-      ctx.lineTo(L.map.x + 12, L.map.y + 36);
-      ctx.closePath();
+      const maxW = Math.min(520, TT.VW - 460);
+      const lines = D.wrap(ctx, obj, maxW, 17);
+      const ow = Math.max(...lines.map((l) => D.measure(ctx, l, 17))) + 74, oh = 17 + lines.length * 21;
+      const ox = TT.W / 2 - ow / 2, oy = TT.TOP + 14;
+      D.skew(ctx, ox, oy, ow, oh, 10, 7);
+      ctx.fillStyle = 'rgba(18,10,52,0.82)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)';
       ctx.stroke();
+      D.badge(ctx, ox + 25, oy + oh / 2, '', { color: '#ffb000', r: 11 });
+      D.star(ctx, ox + 25, oy + oh / 2, 7.5, 3.4, 5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      lines.forEach((l, i) => D.text(ctx, l, ox + 46, oy + 19 + i * 21, { size: 17, color: '#ffffff', stroke: false }));
+      // gombok
+      D.button(ctx, L.menu.x, L.menu.y, L.menu.w, L.menu.h, '', { color: '#6c5ce7' });
+      for (let i = 0; i < 3; i++) {
+        D.rr(ctx, L.menu.x + 18 - i * 1.5, L.menu.y + 13 + i * 8.5, 24, 4.6, 2.3);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+      }
+      if (TT.wheelReady && TT.wheelReady() && s.flags.tutorial) D.badge(ctx, L.menu.x + L.menu.w - 2, L.menu.y + 3 + Math.sin(TT.time * 5) * 2, '!', { r: 9 });
+      D.button(ctx, L.map.x, L.map.y, L.map.w, L.map.h, '', { color: '#3fa7ff' });
+      ctx.save();
+      ctx.translate(L.map.x + 2, L.map.y + 1);
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        const x0 = 13 + i * 10, u = i % 2;
+        ctx.moveTo(x0, 14 - u * 4);
+        ctx.lineTo(x0 + 9, 10 + u * 4);
+        ctx.lineTo(x0 + 9, 31 + u * 4);
+        ctx.lineTo(x0, 35 - u * 4);
+        ctx.closePath();
+        ctx.fillStyle = i === 1 ? '#cfeaff' : '#ffffff';
+        ctx.fill();
+      }
+      D.badge(ctx, 29, 20, '', { r: 3.4 });
       ctx.restore();
       if (!TT.input.isTouch()) {
-        D.keycap(ctx, 'Esc', L.menu.x + L.menu.w / 2, L.menu.y + L.menu.h + 12, { size: 10 });
-        D.keycap(ctx, 'M', L.map.x + L.map.w / 2, L.map.y + L.map.h + 12, { size: 10 });
+        D.keycap(ctx, 'Esc', L.menu.x + L.menu.w / 2, L.menu.y + L.menu.h + 15, { size: 10 });
+        D.keycap(ctx, 'M', L.map.x + L.map.w / 2, L.map.y + L.map.h + 15, { size: 10 });
       }
       // csapat kis ikonjai
       s.team.forEach((id, i) => {
-        const x = 12 + i * 50, y = TT.H - 62;
-        D.panel(ctx, x, y, 46, 50, { fill: '#2b1e5c', r: 10, lw: 2, shadow: false });
-        ctx.drawImage(TT.art.figureCanvas(id, 96, { pedestal: false }), x - 3, y - 4, 52, 52);
-        D.text(ctx, String(s.owned[id] ? s.owned[id].lvl : 1), x + 40, y + 42, { size: 13, align: 'right', color: '#ffd23f', lw: 3 });
+        const x = TT.L + 18 + i * 56, y = TT.BOT - 72, R = TT.RARITY[TT.FIG[id].rarity];
+        ctx.save();
+        D.skew(ctx, x, y + 4, 54, 54, 9, 7);
+        ctx.fillStyle = 'rgba(8,3,28,0.4)';
+        ctx.fill();
+        D.skew(ctx, x, y, 54, 54, 9, 7);
+        const g = ctx.createLinearGradient(0, y, 0, y + 54);
+        g.addColorStop(0, U.shade(R.ring || R.color, 0.15));
+        g.addColorStop(1, U.shade(R.ring || R.color, -0.45));
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.save();
+        ctx.clip();
+        ctx.drawImage(TT.art.figureCanvas(id, 128, { pedestal: false }), x - 8, y - 3, 70, 70);
+        ctx.restore();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+        ctx.stroke();
+        ctx.restore();
+        D.text(ctx, String(s.owned[id] ? s.owned[id].lvl : 1), x + 45, y + 45, { size: 16, align: 'center', color: '#ffe066', display: true });
       });
       // érintéses vezérlők
       if (TT.input.isTouch()) {
-        const a = L.a;
-        D.roundButton(ctx, a.x, a.y, a.r, 'A', { color: '#ff6b35', alpha: this.prompt ? 0.95 : 0.55, size: 36 });
+        const a = L.a, I2 = TT.input;
+        D.roundButton(ctx, a.x, a.y, a.r, 'A', { color: '#ff6b35', alpha: this.prompt ? 1 : 0.6, size: 40, pressed: I2.holdIn && !!I2.holdIn(a.x - a.r, a.y - a.r, a.r * 2, a.r * 2) });
         if (this.joy) {
           ctx.save();
           ctx.globalAlpha = 0.35;
@@ -1683,10 +1895,10 @@
           ctx.fill();
           ctx.restore();
         } else if (this.t < 6) {
-          D.text(ctx, 'Húzd az ujjad a bal oldalon a mozgáshoz', 240, TT.H - 90, { size: 15, align: 'center', color: '#fff', alpha: 0.8 });
+          D.text(ctx, 'Húzd az ujjad a bal oldalon a mozgáshoz', TT.L + 230, TT.BOT - 96, { size: 15, align: 'center', color: '#fff', alpha: 0.8 });
         }
       } else if (this.t < 8 && TT.save.playTime < 120) {
-        D.text(ctx, 'Mozgás: WASD / nyilak · Futás: Shift · Beszéd: E', TT.W / 2, TT.H - 24, { size: 16, align: 'center', alpha: 0.9 });
+        D.text(ctx, 'Mozgás: WASD / nyilak · Futás: Shift · Beszéd: E', TT.W / 2, TT.BOT - 24, { size: 16, align: 'center', alpha: 0.9 });
       }
       this.toastY = null;
       if (this.showMap) this.drawMap(ctx);
