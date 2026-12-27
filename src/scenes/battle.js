@@ -506,8 +506,31 @@
   ];
   const STATUS_LBL = { burn: 'ÉG', poison: 'MÉ', slow: 'S-', stun: 'KÁ', weak: 'E-', mark: 'CÉ', shield: 'PA', atkUp: 'E+', defUp: 'V+', regen: 'HP+', haste: 'S+' };
 
+  // a rajzolt (2D) becsapódás-effektek csak akkor kellenek, ha nem a 3D színpad fut
+  const fx2 = {
+    burst(...a) { if (!scene.f3) TT.fx.burst(...a); },
+    ring(...a) { if (!scene.f3) TT.fx.ring(...a); },
+  };
+
   const scene = {
+    // 3D színpad (g3/arena3.js); ha a WebGL nem megy, a régi rajzolt út marad
+    stage3d() {
+      if (!TT.g3 || !TT.g3.Fight || !TT.g3.enabled() || !this.c) return null;
+      if (!this.f3 || this.f3.c !== this.c) {
+        if (this.f3) this.f3.dispose();
+        this.f3 = null;
+        this.f3 = new TT.g3.Fight(this);
+        this.f3.c = this.c;
+      }
+      return this.f3.stage;
+    },
+    exit() {
+      if (this.f3) this.f3.dispose();
+      this.f3 = null;
+    },
     enter(p) {
+      if (this.f3) this.f3.dispose();
+      this.f3 = null;
       this.toastY = null;
       this.p = p;
       // nehézség: az ellenfél szintje és ügyessége
@@ -524,6 +547,7 @@
       // éjjel a szabadtéri terepek besötétülnek (a fedett arénákban nincs különbség)
       this.night = !!p.night && ['street', 'park', 'beach', 'tower'].includes(this.bg);
       const pteam = (p.playerTeam || TT.save.team).filter((id) => TT.save.owned[id]).map((id) => ({ id, lvl: TT.save.owned[id].lvl, stars: TT.starsOf(id) }));
+      this.dark = this.night ? (TT.scenes.world && TT.scenes.world.darkness ? Math.max(0.6, TT.scenes.world.darkness()) : 1) : 0;
       this.c = new Combat(pteam, en.team, { ai: en.ai }, (type, d) => this.onEvent(type, d));
       if (df.pw && !p.tutorial) for (const f of this.c.sides[0].fighters) f.pw = df.pw;
       if (TT.audio.isBossTune(en.music)) {
@@ -574,6 +598,7 @@
     },
     startVs() {
       this.state = 'vs';
+      this.vsT = TT.g3 && TT.g3.enabled() ? 2.7 : 1.9;
       this.t = 0;
       TT.audio.sfx('crowd');
       // a VS alatt a csapatod első Titánja felvezeti a harcot (eredeti TT2-szinkron);
@@ -602,6 +627,7 @@
     },
 
     onEvent(type, d) {
+      if (this.f3) this.f3.event(type, d);
       switch (type) {
         case 'windup': {
           const f = d.f;
@@ -661,8 +687,8 @@
           if (perfect) {
             TT.audio.sfx('perfect');
             TT.fx.text(hx, hy - 50, 'TÖKÉLETES!', { color: '#7bff6b', tsize: 30 });
-            TT.fx.ring(hx, hy, { color: '#7bff6b', size: 20, size2: 110, life: 0.45, lw: 6 });
-            TT.fx.burst(hx, hy, 14, { colors: ['#7bff6b', '#ffffff'], shape: 'star', speed: 320, size: 8, life: 0.6 });
+            fx2.ring(hx, hy, { color: '#7bff6b', size: 20, size2: 110, life: 0.45, lw: 6 });
+            fx2.burst(hx, hy, 14, { colors: ['#7bff6b', '#ffffff'], shape: 'star', speed: 320, size: 8, life: 0.6 });
             TT.slowmo(0.25, 0.25);
             if (def.side === 0) TT.save.stats.perfects++;
             if (this.p.tutorial && !this.tipsShown.perfect) {
@@ -674,7 +700,7 @@
             TT.fx.text(hx, hy - 40, 'BLOKK ' + dmg, { color: '#b8c2cc', tsize: 22 });
             // a játékosnak megmutatjuk, miért nem lett tökéletes: túl korán nyomta le
             if (def.side === 0 && d.hitIdx === 0) TT.fx.text(hx, hy - 78, 'Túl korán! Nyomd, amikor zöld', { color: '#ffd23f', tsize: 17, vy: -50 });
-            TT.fx.burst(hx - (def.side === 0 ? -1 : 1) * 30, hy, 8, { color: '#d8e0ff', shape: 'spark', speed: 220, size: 5, life: 0.3 });
+            fx2.burst(hx - (def.side === 0 ? -1 : 1) * 30, hy, 8, { color: '#d8e0ff', shape: 'spark', speed: 220, size: 5, life: 0.3 });
             def.kbT = KNOCK_T;
             def.kbA = 7;
           } else {
@@ -710,7 +736,7 @@
           TT.shake(14, 0.6);
           this.flashT = 0.2;
           this.banners.push({ f: d.f, text: '2. FÁZIS! ' + d.f.fig.short + ' feldühödött!', t: 0, dur: 2.2, color: '#ff4f4f', sup: true });
-          TT.fx.ring(d.f.x, d.f.y - 70, { color: '#ff4f4f', size: 20, size2: 220, life: 0.6, lw: 10 });
+          fx2.ring(d.f.x, d.f.y - 70, { color: '#ff4f4f', size: 20, size2: 220, life: 0.6, lw: 10 });
           break;
         case 'item': {
           const it = TT.ITEMS[d.item];
@@ -732,7 +758,7 @@
           }
           if (d.item === 'pizza') TT.audio.voice(d.f.id, 'heal', 0.8);
           TT.fx.text(d.f.x, d.f.y - 175, it.name + '!', { color: it.color, tsize: 22, vy: -60 });
-          TT.fx.burst(d.f.x, d.f.y - 70, 14, { color: it.color, shape: 'star', speed: 160, size: 6, life: 0.6 });
+          fx2.burst(d.f.x, d.f.y - 70, 14, { color: it.color, shape: 'star', speed: 160, size: 6, life: 0.6 });
           break;
         }
         case 'dodge':
@@ -744,7 +770,7 @@
           break;
         case 'heal':
           TT.fx.text(d.f.x, d.f.y - 120, '+' + d.amount, { color: '#7bff6b', tsize: 28 });
-          TT.fx.burst(d.f.x, d.f.y - 60, 16, { color: '#9bff9b', shape: 'star', speed: 120, size: 6, life: 0.9, g: -120 });
+          fx2.burst(d.f.x, d.f.y - 60, 16, { color: '#9bff9b', shape: 'star', speed: 120, size: 6, life: 0.9, g: -120 });
           break;
         case 'status': {
           const st = TT.STATUS[d.s];
@@ -752,7 +778,7 @@
             TT.fx.text(d.f.x, d.f.y - 150, 'SZÉDÜL!', { color: '#ffe066', tsize: 22 });
             TT.audio.sfx('stun');
           } else if (d.src !== 'guardbreak' && d.src !== 'phase') {
-            TT.fx.text(d.f.x, d.f.y - 160, st.name + (st.good ? '!' : ''), { color: st.color, tsize: 20, vy: -70 });
+            TT.fx.text(d.f.x, d.f.y - 188, st.name + (st.good ? '!' : ''), { color: st.color, tsize: 20, vy: -70 });
             if (d.s === 'burn' || d.s === 'poison') TT.audio.sfx('burn');
             else if (d.s === 'slow') TT.audio.sfx('freeze');
             else if (d.s === 'stun') TT.audio.sfx('stun');
@@ -764,7 +790,7 @@
           TT.audio.sfx('ko');
           TT.audio.voice(d.f.id, 'ko', 1);
           TT.fx.text(d.f.x, d.f.y - 140, 'K.O.!', { color: '#ff4f4f', tsize: 44, vy: -60 });
-          TT.fx.burst(d.f.x, d.f.y - 60, 24, { colors: ['#ffd23f', '#ff6b35', '#ffffff'], shape: 'star', speed: 380, size: 9, life: 0.9 });
+          fx2.burst(d.f.x, d.f.y - 60, 24, { colors: ['#ffd23f', '#ff6b35', '#ffffff'], shape: 'star', speed: 380, size: 9, life: 0.9 });
           TT.slowmo(0.3, 0.6);
           TT.shake(12, 0.4);
           if (d.f.side === 0) {
@@ -776,7 +802,7 @@
           setTimeout(() => TT.scene === this && TT.audio.sfx('land'), 180);
           TT.audio.voice(d.to.id, 'enter', 0.8);
           this.layout(d.side);
-          TT.fx.burst(d.to.tx, d.to.ty - 50, 12, { color: '#ffffff', shape: 'circle', speed: 160, size: 6, life: 0.4 });
+          fx2.burst(d.to.tx, d.to.ty - 50, 12, { color: '#ffffff', shape: 'circle', speed: 160, size: 6, life: 0.4 });
           break;
         case 'ready':
           if (d.f.side === 0) TT.audio.sfx('ready');
@@ -802,7 +828,7 @@
             const wf = ws && ws.fighters[ws.active];
             if (wf) setTimeout(() => TT.audio.voice(wf.id, 'win', 1), 700);
           }
-          if (d.winner === 0) {
+          if (d.winner === 0 && !this.f3) {
             for (let i = 0; i < 60; i++) {
               TT.fx.spawn(U.rand(0, TT.W), U.rand(-60, -10), {
                 vx: U.rand(-40, 40), vy: U.rand(80, 220), g: 60, drag: 0.99, life: 3.5, shape: 'square', size: U.rand(6, 11),
@@ -819,20 +845,20 @@
     impact(x, y, move, big) {
       const n = big ? 18 : 10;
       const c = move.color || '#ffffff';
-      TT.fx.burst(x, y, n, { colors: [c, '#ffffff', U.shade(c, -0.2)], shape: 'spark', speed: big ? 420 : 300, size: big ? 7 : 5, life: 0.35 });
-      TT.fx.ring(x, y, { color: c, size: 8, size2: big ? 90 : 55, life: 0.3, lw: big ? 7 : 4 });
+      fx2.burst(x, y, n, { colors: [c, '#ffffff', U.shade(c, -0.2)], shape: 'spark', speed: big ? 420 : 300, size: big ? 7 : 5, life: 0.35 });
+      fx2.ring(x, y, { color: c, size: 8, size2: big ? 90 : 55, life: 0.3, lw: big ? 7 : 4 });
       if (move.fx === 'fire' || move.fx === 'bomb' || move.fx === 'rocket') {
-        TT.fx.burst(x, y, 8, { colors: ['#ff6b35', '#ffd23f'], shape: 'smoke', speed: 90, size: 14, life: 0.6, g: -60 });
+        fx2.burst(x, y, 8, { colors: ['#ff6b35', '#ffd23f'], shape: 'smoke', speed: 90, size: 14, life: 0.6, g: -60 });
       } else if (move.fx === 'rock' || move.fx === 'brick' || move.fx === 'stamp' || move.fx === 'box') {
-        TT.fx.burst(x, y + 50, 10, { colors: ['#9aa0a8', '#c8a165'], shape: 'square', speed: 260, size: 8, life: 0.7, g: 600, angle: -Math.PI / 2, spread: 1.1 });
+        fx2.burst(x, y + 50, 10, { colors: ['#9aa0a8', '#c8a165'], shape: 'square', speed: 260, size: 8, life: 0.7, g: 600, angle: -Math.PI / 2, spread: 1.1 });
       } else if (move.fx === 'wave' || move.fx === 'blob' || move.fx === 'bubble') {
-        TT.fx.burst(x, y, 10, { colors: [c, '#ffffff'], shape: 'circle', speed: 240, size: 6, life: 0.5, g: 500 });
+        fx2.burst(x, y, 10, { colors: [c, '#ffffff'], shape: 'circle', speed: 240, size: 6, life: 0.5, g: 500 });
       } else if (move.fx === 'lightning' || move.fx === 'laser' || move.fx === 'sonic') {
-        TT.fx.burst(x, y, 10, { colors: ['#ffffff', c], shape: 'spark', speed: 500, size: 4, life: 0.25 });
+        fx2.burst(x, y, 10, { colors: ['#ffffff', c], shape: 'spark', speed: 500, size: 4, life: 0.25 });
       } else if (move.fx === 'note') {
-        TT.fx.burst(x, y, 5, { color: c, shape: 'note', speed: 120, size: 10, life: 0.8, g: -100 });
+        fx2.burst(x, y, 5, { color: c, shape: 'note', speed: 120, size: 10, life: 0.8, g: -100 });
       } else if (move.fx === 'heart') {
-        TT.fx.burst(x, y, 6, { color: '#ff6b8a', shape: 'star', speed: 140, size: 8, life: 0.7 });
+        fx2.burst(x, y, 6, { color: '#ff6b8a', shape: 'star', speed: 140, size: 8, life: 0.7 });
       }
     },
 
@@ -842,25 +868,28 @@
 
     // ---------- Bemenet ----------
     controlsLayout() {
-      const y = 450, h = 80;
       const f = this.c.act(0);
-      const cards = f.moves.map((mv, i) => ({ x: 14 + i * 170, y, w: 162, h, i, mv }));
+      const L = TT.L, R = TT.R, T = TT.TOP, B = TT.BOT, M = TT.W / 2;
+      const cw = U.clamp((TT.VW - 330) / 3 - 8, 148, 186), h = 78, y = B - h - 14;
+      const circ = (cx, cy, r) => ({ x: cx - r, y: cy - r, w: r * 2, h: r * 2 });
+      const pw = Math.min(340, TT.VW / 2 - 124);
       return {
-        cards,
-        sup: { x: 528, y, w: 140, h },
-        block: { x: 818, y, w: 128, h },
-        bench: [0, 1].map((k) => ({ x: 14 + k * 128, y: this.benchY(0), w: 122, h: 44, k })),
-        pause: { x: TT.W / 2 - 26, y: 8, w: 52, h: 40 },
-        speed: { x: TT.W / 2 - 112, y: 8, w: 76, h: 40 },
-        item: { x: 676, y, w: 134, h },
-        auto: { x: TT.W / 2 + 36, y: 8, w: 76, h: 40 },
-        chart: { x: TT.W / 2 - 112, y: 54, w: 224, h: 30 },
+        cards: f.moves.map((mv, i) => ({ x: L + 14 + i * (cw + 6), y, w: cw, h, i, mv })),
+        sup: circ(R - 178, B - 62, 45),
+        block: circ(R - 68, B - 70, 53),
+        item: circ(R - 266, B - 50, 30),
+        plates: [{ x: L + 10, y: T + 8, w: pw, h: 72 }, { x: R - 10 - pw, y: T + 8, w: pw, h: 72 }],
+        bench: [0, 1].map((k) => ({ x: L + 14 + k * 122, y: this.benchY(0), w: 118, h: 40, k })),
+        pause: { x: M - 27, y: T + 8, w: 54, h: 40 },
+        speed: { x: M - 110, y: T + 8, w: 76, h: 40 },
+        auto: { x: M + 34, y: T + 8, w: 76, h: 40 },
+        chart: { x: M - 108, y: T + 56, w: 216, h: 28 },
       };
     },
 
     benchY(s) {
       const f = this.c.act(s);
-      return 96 + (f && (Object.keys(f.status).length || f.stun > 0) ? 28 : 0);
+      return TT.TOP + 86 + (f && (Object.keys(f.status).length || f.stun > 0) ? 22 : 0);
     },
 
     handleInput() {
@@ -875,11 +904,11 @@
         this.pause();
         return;
       }
-      if (I.pressed('KeyC') || I.tapIn(12, 10, 300, 80)) {
+      if (I.pressed('KeyC') || I.tapIn(L.plates[0].x, L.plates[0].y, L.plates[0].w, L.plates[0].h)) {
         this.showInfo(0);
         return;
       }
-      if (I.tapIn(TT.W - 312, 10, 300, 80)) {
+      if (I.tapIn(L.plates[1].x, L.plates[1].y, L.plates[1].w, L.plates[1].h)) {
         this.showInfo(1);
         return;
       }
@@ -1008,8 +1037,7 @@
           });
         },
         draw(ctx) {
-          ctx.fillStyle = 'rgba(10,5,25,0.6)';
-          ctx.fillRect(0, 0, TT.W, TT.H);
+          D.fill(ctx, 'rgba(8,3,28,0.66)');
           D.panel(ctx, x, y, w, h, { fill: '#2b1e5c', r: 18, lw: 4 });
           tabs.forEach((t, i) => {
             const fi = scene.c.act(i);
@@ -1090,7 +1118,8 @@
       this.t += dt;
       const c = this.c;
       const paused = TT.ui.overlayActive();
-      if (this.state === 'vs' && this.t > 1.7) {
+      if (this.state === 'vs' && this.t > 0.5 && !paused && (TT.input.hit('ok') || TT.input.tapIn(TT.L, TT.TOP, TT.VW, TT.VH))) this.t = Math.max(this.t, this.vsT - 0.12);
+      if (this.state === 'vs' && this.t > this.vsT) {
         this.state = 'count';
         this.t = 0;
         TT.audio.sfx('countdown');
@@ -1232,12 +1261,12 @@
       const items = [];
       const bw = 220;
       if (won) {
-        items.push({ id: 'cont', x: TT.W / 2 - bw / 2, y: 480, w: bw, h: 50, label: 'Tovább', color: '#2ecc71', onClick: () => this.finish(true) });
+        items.push({ id: 'cont', x: TT.W / 2 - bw / 2, y: TT.BOT - 60, w: bw, h: 50, label: 'Tovább', color: '#2ecc71', onClick: () => this.finish(true) });
       } else if (this.p.noRetry) {
-        items.push({ id: 'back', x: TT.W / 2 - bw / 2, y: 480, w: bw, h: 50, label: 'Vissza', color: '#6c5ce7', onClick: () => this.finish(false) });
+        items.push({ id: 'back', x: TT.W / 2 - bw / 2, y: TT.BOT - 60, w: bw, h: 50, label: 'Vissza', color: '#6c5ce7', onClick: () => this.finish(false) });
       } else {
-        items.push({ id: 'retry', x: TT.W / 2 - bw - 10, y: 480, w: bw, h: 50, label: 'Újra', color: '#ff6b35', onClick: () => this.retry() });
-        items.push({ id: 'back', x: TT.W / 2 + 10, y: 480, w: bw, h: 50, label: 'Vissza', color: '#6c5ce7', onClick: () => this.finish(false) });
+        items.push({ id: 'retry', x: TT.W / 2 - bw - 10, y: TT.BOT - 60, w: bw, h: 50, label: 'Újra', color: '#ff6b35', onClick: () => this.retry() });
+        items.push({ id: 'back', x: TT.W / 2 + 10, y: TT.BOT - 60, w: bw, h: 50, label: 'Vissza', color: '#6c5ce7', onClick: () => this.finish(false) });
       }
       this.menu.set(items);
     },
@@ -1261,6 +1290,13 @@
     // ======================= RAJZOLÁS =======================
     draw(ctx) {
       const c = this.c;
+      if (this.f3) {
+        TT.fx.draw(ctx, 0);
+        this.drawTelegraph(ctx);
+        for (const b of this.banners) this.drawBanner(ctx, b);
+        this.drawOverlay(ctx);
+        return;
+      }
       const sh = TT.shakeOffset();
       ctx.save();
       ctx.translate(sh.x, sh.y);
@@ -1320,28 +1356,42 @@
       ctx.restore();
 
       if (this.flashT > 0) {
-        ctx.fillStyle = `rgba(255,255,255,${this.flashT * 2.5})`;
-        ctx.fillRect(0, 0, TT.W, TT.H);
+        D.fill(ctx, `rgba(255,255,255,${this.flashT * 2.5})`);
       }
+      this.drawOverlay(ctx);
+    },
 
-      if (this.state !== 'results') this.drawHud(ctx);
-      if (this.state === 'fight' || this.state === 'count' || this.state === 'vs') this.drawControls(ctx);
-      if (this.tip) this.drawTip(ctx);
-      if (this.state === 'vs') this.drawVs(ctx);
-      if (this.state === 'count') {
-        const k = this.t / 1.2;
-        const txt = k < 0.55 ? 'KÉSZ?' : 'HARC!';
-        const kk = k < 0.55 ? k / 0.55 : (k - 0.55) / 0.45;
-        const sc = 0.6 + U.ease.outBack(Math.min(1, kk * 2)) * 0.5;
+    // kezelőfelület és feliratok (a 3D és a rajzolt színpad fölött is ugyanaz)
+    drawOverlay(ctx) {
+      const st = this.state;
+      // a kezelőfelület a visszaszámláláskor csúszik be, a harc végén kicsúszik
+      const k = st === 'fight' ? 1 : st === 'count' ? U.ease.outCubic(U.clamp((this.t - 0.1) / 0.45, 0, 1)) : st === 'finish' ? 1 - U.ease.inOutQuad(U.clamp(this.t / 0.4, 0, 1)) : 0;
+      // szuper alatt mozis csíkok; a sajátodnál a gombok is kimennek (az ellenfelénél kell a BLOKK)
+      const sc = this.f3 && this.superCine && st === 'fight' ? this.superCine : null;
+      this.cineK = U.approach(this.cineK || 0, sc ? 1 : 0, 0.09);
+      this.cineC = U.approach(this.cineC || 0, sc && sc.f.side === 0 ? 1 : 0, 0.09);
+      if (this.cineK > 0) {
+        const h = 50 * U.ease.outCubic(this.cineK);
+        ctx.fillStyle = '#0b0524';
+        ctx.fillRect(TT.L, TT.TOP, TT.VW, h);
+        ctx.fillRect(TT.L, TT.BOT - h, TT.VW, h);
+      }
+      if (k > 0) {
         ctx.save();
-        ctx.translate(TT.W / 2, 230);
-        ctx.scale(sc, sc);
-        D.text(ctx, txt, 0, 0, { size: 84, align: 'center', color: k < 0.55 ? '#ffffff' : '#ffd23f', lw: 12 });
+        ctx.translate(0, -(1 - k * (1 - U.ease.inOutQuad(this.cineK))) * 170);
+        this.drawHud(ctx);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(0, (1 - k * (1 - U.ease.inOutQuad(this.cineC))) * 170);
+        this.drawControls(ctx);
         ctx.restore();
       }
-      if (this.state === 'finish') this.drawFinish(ctx);
+      if (this.tip) this.drawTip(ctx);
+      if (st === 'vs') this.drawVs(ctx);
+      if (st === 'count') this.drawCount(ctx);
+      if (st === 'finish') this.drawFinish(ctx);
       TT.fx.draw(ctx, 1);
-      if (this.state === 'results') this.drawResults(ctx);
+      if (st === 'results') this.drawResults(ctx);
     },
 
     // a városi kiskedvenc a harcban is ott ül a padon ülők előtt, győzelemkor ugrál örömében
@@ -1923,25 +1973,42 @@
       const { en, me, a, tt } = inc;
       const total = Math.max(0.3, a.hits[0]);
       const k = U.clamp(tt / total, 0, 1);
-      const r = 46 + k * 110;
+      const S = U.clamp(me.s / 1.55, 0.7, 1.5), cy = me.y - 52 * me.s;
+      const r0 = 46 * S, rp = (46 + (me.pw / total) * 110) * S, r = (46 + k * 110) * S;
       const inPerfect = tt <= me.pw;
       ctx.save();
-      ctx.globalAlpha = 0.85;
-      ctx.lineWidth = inPerfect ? 7 : 4;
-      ctx.strokeStyle = inPerfect ? '#7bff6b' : tt < 0.6 ? '#ffd23f' : '#ffffff';
+      // a jó pillanat sávja: ha a kör ide ér, tökéletes a blokk
       ctx.beginPath();
-      ctx.arc(me.x, me.y - 72, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.globalAlpha = 0.4;
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#7bff6b';
+      ctx.arc(me.x, cy, rp, 0, Math.PI * 2);
+      ctx.arc(me.x, cy, r0, 0, Math.PI * 2, true);
+      ctx.fillStyle = inPerfect ? 'rgba(93,255,122,0.5)' : 'rgba(93,255,122,0.2)';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(93,255,122,0.75)';
       ctx.beginPath();
-      ctx.arc(me.x, me.y - 72, 46 + (me.pw / total) * 110, 0, Math.PI * 2);
+      ctx.arc(me.x, cy, rp, 0, Math.PI * 2);
       ctx.stroke();
+      const c = inPerfect ? '#5dff7a' : tt < 0.6 ? '#ffd23f' : '#ffffff';
+      ctx.shadowColor = c;
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = (inPerfect ? 9 : 5) * S;
+      ctx.strokeStyle = c;
+      ctx.beginPath();
+      ctx.arc(me.x, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 4 * S;
+      for (let i = 0; i < 4; i++) {
+        const q = (i * Math.PI) / 2 + Math.PI / 4;
+        ctx.beginPath();
+        ctx.moveTo(me.x + Math.cos(q) * (r + 4 * S), cy + Math.sin(q) * (r + 4 * S));
+        ctx.lineTo(me.x + Math.cos(q) * (r + 16 * S), cy + Math.sin(q) * (r + 16 * S));
+        ctx.stroke();
+      }
       ctx.restore();
       // felkiáltójel az ellenfél feje felett
-      const bob = Math.sin(TT.time * 14) * 3;
-      D.text(ctx, '!', en.x, en.y - 190 + bob, { size: 46, align: 'center', color: a.isSuper ? '#ffd23f' : '#ff4f4f', lw: 8 });
+      const ey = Math.max(TT.TOP + 176, en.y - 104 * en.s - 16) + Math.sin(TT.time * 14) * 3;
+      D.badge(ctx, en.x, ey, '!', { r: 19, color: a.isSuper ? '#ffb000' : '#ff3d5a' });
       // tanulóidőben (az első 10 tökéletes blokkig, vagy könnyű fokozaton) a zöld ablak elején „MOST!” és egy csippanás
       const learning = (TT.save.stats.perfects || 0) < 10 || TT.settings.difficulty === 'easy';
       if (learning && inPerfect && !me.blocking) {
@@ -1951,149 +2018,180 @@
           this.cueKey = key;
           TT.audio.sfx('cue');
         }
-        const pulse = 1 + Math.sin(TT.time * 20) * 0.06;
-        D.text(ctx, 'MOST!', me.x, me.y - 215, { size: 40 * pulse, align: 'center', color: '#7bff6b', lw: 8 });
+        D.text(ctx, 'MOST!', me.x, Math.max(TT.TOP + 170, me.y - 104 * me.s - 18), { size: 42 * (1 + Math.sin(TT.time * 20) * 0.06), align: 'center', color: '#7bff6b', lw: 8 });
       }
     },
 
     drawBanner(ctx, b) {
       const f = b.f;
-      const k = b.t / b.dur;
-      const a = Math.min(1, b.t / 0.12) * Math.min(1, (b.dur - b.t) / 0.25);
-      const y = f.y - 210 - (b.sup ? 20 : 0) - k * 10;
+      const inK = U.ease.outBack(U.clamp(b.t / 0.16, 0, 1));
+      const a = Math.min(1, b.t / 0.08) * Math.min(1, (b.dur - b.t) / 0.22);
+      const size = b.sup ? 34 : 22;
+      const w = D.measure(ctx, b.text, size) + size * 2.4;
+      const x = U.clamp(f.x, TT.L + w / 2 + 16, TT.R - w / 2 - 16);
+      const y = Math.max(TT.TOP + (b.sup ? 184 : 172), f.y - 104 * f.s - (b.sup ? 52 : 30));
       ctx.save();
       ctx.globalAlpha = a;
-      const sz = b.sup ? 30 : 20;
-      const w = D.measure(ctx, b.text, sz) + 30;
-      D.panel(ctx, f.x - w / 2, y - sz * 0.8, w, sz * 1.6, { fill: f.side === 0 ? '#3fa7ff' : '#e84545', r: 12, lw: 3 });
-      D.text(ctx, b.text, f.x, y + 1, { size: sz, align: 'center', color: b.color });
+      ctx.translate(x + (f.side === 0 ? -1 : 1) * (1 - inK) * 60, y);
+      ctx.scale(inK, inK);
+      D.banner(ctx, b.text, 0, 0, { size, color: b.sup ? (f.side === 0 ? '#ff9a1f' : '#e0245e') : f.side === 0 ? '#2f7dff' : '#e8354d', textColor: b.color, tilt: b.sup ? -0.03 : 0 });
+      ctx.restore();
+    },
+
+    // arckép ferde keretben
+    portrait(ctx, f, x, y, s, o) {
+      o = o || {};
+      const k = s * 0.16;
+      const T = TT.TYPES[f.fig.type];
+      ctx.save();
+      D.skew(ctx, x - 2, y - 2, s + 4, s + 4, k, 6);
+      ctx.fillStyle = o.edge || TT.RARITY[f.fig.rarity].ring;
+      ctx.fill();
+      D.skew(ctx, x + 1, y + 1, s - 2, s - 2, k, 5);
+      const g = ctx.createLinearGradient(x, y, x, y + s);
+      g.addColorStop(0, U.shade(T.color, 0.15));
+      g.addColorStop(1, U.shade(T.color, -0.5));
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.clip();
+      if (!f.alive) ctx.filter = 'grayscale(1)';
+      const img = TT.art.figureCanvas(f.id, 160, { pedestal: false, paint: f.side === 0 ? undefined : null });
+      const z = s * 1.62;
+      ctx.drawImage(img, x + s / 2 - z / 2, y - s * 0.02, z, z);
       ctx.restore();
     },
 
     drawHud(ctx) {
       const c = this.c;
+      const L = this.controlsLayout();
+      const T0 = TT.TOP;
+      // sötétítés felül, hogy minden háttéren olvasható legyen
+      const sg = ctx.createLinearGradient(0, T0, 0, T0 + 130);
+      sg.addColorStop(0, 'rgba(8,3,28,0.55)');
+      sg.addColorStop(1, 'rgba(8,3,28,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(TT.L, T0, TT.VW, 130);
       for (let s = 0; s < 2; s++) {
         const side = c.sides[s];
         const f = side.fighters[side.active];
         const right = s === 1;
-        const x = right ? TT.W - 312 : 12, y = 10, w = 300, h = 80;
-        D.panel(ctx, x, y, w, h, { fill: right ? '#5a2140' : '#1f3a7a', r: 14, lw: 3 });
-        // adatlap jelző (koppintásra / C gombra)
-        if (this.state === 'fight') {
-          const bx = right ? x + 2 : x + w - 2, by = y + h - 2;
-          ctx.beginPath();
-          ctx.arc(bx, by, 9, 0, Math.PI * 2);
-          ctx.fillStyle = '#ffd23f';
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = '#1d1433';
-          ctx.stroke();
-          D.text(ctx, 'i', bx, by + 1, { size: 13, align: 'center', color: '#1d1433', stroke: false });
+        const P = L.plates[s];
+        const { x, y, w, h } = P;
+        const px = right ? x + w - h : x; // arckép helye
+        const bx = right ? x + 6 : x + h + 4, bw = w - h - 10;
+        const col = right ? '#e8354d' : '#2f7dff';
+        // lemez
+        ctx.save();
+        D.skew(ctx, right ? x : x + h * 0.4, y + 6, w - h * 0.4, h - 14, 14, 6);
+        const g = ctx.createLinearGradient(x, 0, x + w, 0);
+        g.addColorStop(right ? 1 : 0, U.rgba(U.shade(col, -0.35), 0.95));
+        g.addColorStop(right ? 0 : 1, 'rgba(20,12,58,0.88)');
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.clip();
+        ctx.globalAlpha = 0.12;
+        ctx.drawImage(D.halftone(), right ? x + w - 200 : x, y, 200, 100);
+        ctx.restore();
+        this.portrait(ctx, f, px + 2, y + 1, h - 4, { edge: f.phase2 ? '#ff2a2a' : undefined });
+        D.typeIcon(ctx, f.fig.type, right ? px + h - 6 : px + 5, y + h - 9, 12);
+        // név és szint
+        const nx = right ? bx + bw - 8 : bx + 10;
+        D.text(ctx, f.fig.short, nx, y + 20, { size: 20, align: right ? 'right' : 'left', maxWidth: bw - 76, display: true });
+        D.text(ctx, String(f.lvl), right ? bx + 14 : bx + bw - 12, y + 20, { size: 20, align: right ? 'left' : 'right', color: '#ffd23f', display: true });
+        D.text(ctx, 'SZINT', right ? bx + 16 + D.measure(ctx, String(f.lvl), 20) + 4 : bx + bw - 14 - D.measure(ctx, String(f.lvl), 20) - 4, y + 21.5, { size: 11, align: right ? 'left' : 'right', color: '#cfc4ff', lw: 2.5 });
+        // élet
+        const fr = f.hp / f.maxHp;
+        const hpc = fr > 0.5 ? '#3fe06a' : fr > 0.25 ? '#ffc400' : '#ff3b45';
+        ctx.save();
+        if (right) {
+          // az ellenfél sávja középről kifelé fogy (tükrözve)
+          ctx.translate(bx * 2 + bw, 0);
+          ctx.scale(-1, 1);
         }
-        const ix = right ? x + w - 28 : x + 28;
-        D.typeIcon(ctx, f.fig.type, ix, y + 24, 13);
-        const nx = right ? x + w - 50 : x + 50;
-        D.text(ctx, f.fig.short, nx, y + 24, { size: 21, align: right ? 'right' : 'left', maxWidth: 170 });
-        D.text(ctx, 'Szint ' + f.lvl, right ? x + 16 : x + w - 16, y + 24, { size: 16, align: right ? 'left' : 'right', color: '#ffd23f' });
-        // HP
-        const hpc = f.hp / f.maxHp > 0.5 ? '#4cd964' : f.hp / f.maxHp > 0.25 ? '#ffcc00' : '#ff3b30';
-        D.bar(ctx, x + 12, y + 40, w - 24, 18, f.hp / f.maxHp, { color: hpc, ghost: f.ghost / f.maxHp, ghostColor: '#ff8a80' });
-        D.text(ctx, Math.ceil(f.hp) + ' / ' + f.maxHp, x + w / 2, y + 49.5, { size: 13, align: 'center', lw: 3 });
-        // szuper + blokk
-        D.bar(ctx, x + 12, y + 62, w * 0.62 - 12, 10, f.superM / 100, { color: f.superM >= 100 ? '#ffd23f' : '#c06bff' });
-        D.bar(ctx, x + w * 0.62 + 6, y + 62, w * 0.38 - 18, 10, f.guard / 100, { color: '#9be7ff' });
+        D.bar(ctx, bx + 2, y + 33, bw - 4, 19, fr, { color: hpc, ghost: f.ghost / f.maxHp, ghostColor: '#ffffff' });
+        // szuper és pajzs
+        const full = f.superM >= 100;
+        D.bar(ctx, bx, y + 56, bw * 0.62, 9, f.superM / 100, { color: full ? '#ffd23f' : '#b45cff', stroke: full ? '#ffe9a0' : 'rgba(255,255,255,0.45)' });
+        D.bar(ctx, bx + bw * 0.62 + 6, y + 56, bw * 0.38 - 10, 9, f.guard / 100, { color: '#7fd4ff', stroke: 'rgba(255,255,255,0.45)' });
+        ctx.restore();
+        D.text(ctx, Math.ceil(f.hp) + ' / ' + f.maxHp, bx + bw / 2, y + 43.5, { size: 13, align: 'center', lw: 3 });
         // állapotok
-        let sx = right ? x + w - 22 : x + 22;
+        let sx = right ? x + w - h - 12 : x + h + 12;
+        const chip = (lbl, color, left) => {
+          D.skew(ctx, sx - 18, y + h + 1, 36, 20, 5, 4);
+          ctx.fillStyle = 'rgba(12,6,38,0.85)';
+          ctx.fill();
+          ctx.save();
+          ctx.clip();
+          ctx.fillStyle = color;
+          ctx.fillRect(sx - 18, y + h + 1 + 20 * (1 - left), 36, 20);
+          ctx.restore();
+          D.text(ctx, lbl, sx, y + h + 12, { size: 12, align: 'center', lw: 3 });
+          sx += right ? -39 : 39;
+        };
+        if (f.stun > 0) chip('KÁ', '#ffb400', 1);
         for (const k of Object.keys(f.status)) {
-          const st = TT.STATUS[k];
           const o = f.status[k];
-          ctx.save();
-          D.rr(ctx, sx - 18, y + h + 6, 36, 22, 6);
-          ctx.fillStyle = st.color;
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = '#1d1433';
-          ctx.stroke();
-          ctx.restore();
-          D.text(ctx, STATUS_LBL[k] || '?', sx, y + h + 17.5, { size: 13, align: 'center', lw: 3 });
-          if (o.max) {
-            ctx.fillStyle = 'rgba(0,0,0,0.35)';
-            ctx.fillRect(sx - 16, y + h + 24, 32 * (1 - o.t / o.max), 3);
-          }
-          sx += right ? -40 : 40;
-        }
-        if (f.stun > 0) {
-          ctx.save();
-          D.rr(ctx, sx - 18, y + h + 6, 36, 22, 6);
-          ctx.fillStyle = '#ffe066';
-          ctx.fill();
-          ctx.restore();
-          D.text(ctx, 'KÁ', sx, y + h + 17.5, { size: 13, align: 'center', lw: 3 });
+          chip(STATUS_LBL[k] || '?', TT.STATUS[k].color, o.max ? U.clamp(o.t / o.max, 0, 1) : 1);
         }
         // pihenők
         const bench = side.fighters.filter((ff, i) => i !== side.active);
         bench.forEach((bf, k) => {
-          const bx = right ? TT.W - 12 - 122 - k * 128 : 14 + k * 128, by = this.benchY(s);
+          const B = right ? { x: TT.R - 12 - 118 - k * 122, y: this.benchY(1), w: 118, h: 40 } : L.bench[k];
           const canSwap = s === 0 && bf.alive && side.swapCd <= 0 && this.state === 'fight';
           ctx.save();
-          ctx.globalAlpha = bf.alive ? 1 : 0.45;
-          D.panel(ctx, bx, by, 122, 44, { fill: canSwap ? '#2f5aa8' : '#2b1e5c', r: 10, lw: 2.5, shadow: false });
-          const img = TT.art.figureCanvas(bf.id, 96, { pedestal: false, paint: s === 0 ? undefined : null });
-          ctx.save();
-          D.rr(ctx, bx + 3, by + 3, 38, 38, 8);
-          ctx.clip();
-          ctx.drawImage(img, bx - 7, by - 2, 58, 58);
+          ctx.globalAlpha = bf.alive ? 1 : 0.55;
+          D.skew(ctx, B.x, B.y, B.w, B.h, 8, 5);
+          ctx.fillStyle = canSwap ? 'rgba(38,86,190,0.92)' : 'rgba(20,12,58,0.86)';
+          ctx.fill();
+          if (canSwap) {
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+            ctx.stroke();
+          }
+          this.portrait(ctx, bf, B.x + 3, B.y + 2, 36);
+          D.text(ctx, bf.fig.short, B.x + 46, B.y + 13, { size: 13, maxWidth: 66 });
+          D.bar(ctx, B.x + 44, B.y + 23, B.w - 54, 9, bf.hp / bf.maxHp, { color: bf.hp / bf.maxHp > 0.35 ? '#3fe06a' : '#ff5a45', stroke: 'rgba(255,255,255,0.5)' });
           ctx.restore();
-          D.text(ctx, bf.fig.short, bx + 46, by + 14, { size: 13, maxWidth: 72 });
-          D.bar(ctx, bx + 46, by + 25, 68, 10, bf.hp / bf.maxHp, { color: '#4cd964' });
-          if (!bf.alive) D.text(ctx, 'K.O.', bx + 80, by + 30, { size: 15, align: 'center', color: '#ff4f4f' });
-          ctx.restore();
+          if (!bf.alive) D.text(ctx, 'K.O.', B.x + 80, B.y + 27, { size: 16, align: 'center', color: '#ff5a5a', display: true });
           // típus-előny a mostani ellenféllel szemben: zöld fel-nyíl, ha erős ellene, piros le-nyíl, ha gyenge
           const foe = this.c.act(1 - s);
           if (s === 0 && bf.alive && foe && foe.alive) {
             const up = TT.matchMult(bf.fig, foe.fig) > 1.001, down = TT.matchMult(foe.fig, bf.fig) > 1.001;
             if (up || down) {
-              const ax = bx + 36, ay = by + 34;
-              ctx.save();
+              const ax = B.x + 38, ay = B.y + 32, d = up ? -1 : 1;
               ctx.beginPath();
-              ctx.arc(ax, ay, 9, 0, Math.PI * 2);
-              ctx.fillStyle = up ? '#2ecc71' : '#e84545';
+              ctx.arc(ax, ay, 8.5, 0, Math.PI * 2);
+              ctx.fillStyle = up ? '#1fbf55' : '#e8354d';
               ctx.fill();
-              ctx.lineWidth = 2;
-              ctx.strokeStyle = '#120a2c';
+              ctx.lineWidth = 1.5;
+              ctx.strokeStyle = '#ffffff';
               ctx.stroke();
               ctx.beginPath();
-              if (up) {
-                ctx.moveTo(ax, ay - 5);
-                ctx.lineTo(ax + 5, ay + 3);
-                ctx.lineTo(ax - 5, ay + 3);
-              } else {
-                ctx.moveTo(ax, ay + 5);
-                ctx.lineTo(ax + 5, ay - 3);
-                ctx.lineTo(ax - 5, ay - 3);
-              }
+              ctx.moveTo(ax, ay + 4.5 * d);
+              ctx.lineTo(ax + 4.5, ay - 3 * d);
+              ctx.lineTo(ax - 4.5, ay - 3 * d);
               ctx.closePath();
               ctx.fillStyle = '#ffffff';
               ctx.fill();
-              ctx.restore();
             }
           }
           if (s === 0 && this.state === 'fight') {
-            D.keycap(ctx, k === 0 ? 'Q' : 'E', bx + 112, by + 4, { size: 11 });
+            if (!TT.input.isTouch()) D.keycap(ctx, k === 0 ? 'Q' : 'E', B.x + B.w - 8, B.y + 4, { size: 11 });
             if (side.swapCd > 0 && bf.alive) {
               ctx.save();
-              ctx.fillStyle = 'rgba(10,5,25,0.55)';
-              D.rr(ctx, bx, by, 122 * (side.swapCd / SWAP_CD), 44, 10);
-              ctx.fill();
+              D.skew(ctx, B.x, B.y, B.w, B.h, 8, 5);
+              ctx.clip();
+              ctx.fillStyle = 'rgba(8,3,28,0.6)';
+              ctx.fillRect(B.x, B.y, B.w * (side.swapCd / SWAP_CD), B.h);
               ctx.restore();
             }
           }
         });
       }
-      const L = this.controlsLayout();
       if (this.state === 'fight') {
-        D.button(ctx, L.speed.x, L.speed.y, L.speed.w, L.speed.h, this.speed > 1 ? '×1.6' : '×1', { color: this.speed > 1 ? '#ffb000' : '#4a3a8c', size: 17, r: 10 });
-        if (!this.p.tutorial) D.button(ctx, L.auto.x, L.auto.y, L.auto.w, L.auto.h, 'AUTO', { color: this.auto ? '#2ecc71' : '#4a3a8c', size: 17, r: 10, glow: this.auto });
+        D.button(ctx, L.speed.x, L.speed.y, L.speed.w, L.speed.h, this.speed > 1 ? '×1.6' : '×1', { color: this.speed > 1 ? '#ff9a1f' : '#3a2f86', size: 18 });
+        if (!this.p.tutorial) D.button(ctx, L.auto.x, L.auto.y, L.auto.w, L.auto.h, 'AUTO', { color: this.auto ? '#1fbf55' : '#3a2f86', size: 18, glow: this.auto });
       }
       // ki kit kontráz most: élő jelző a felső gombok alatt (koppintásra a teljes táblázat)
       const me = c.act(0), foe = c.act(1);
@@ -2101,20 +2199,27 @@
         const m1 = TT.matchMult(me.fig, foe.fig), m2 = TT.matchMult(foe.fig, me.fig);
         const fmt = (m) => (m > 1.001 ? '+' : m < 0.999 ? '−' : '±') + Math.round(Math.abs(m - 1) * 100) + '%';
         const cl = L.chart;
-        D.panel(ctx, cl.x, cl.y, cl.w, cl.h, { fill: 'rgba(27,17,64,0.9)', r: 10, lw: 2.5, shadow: false });
-        D.text(ctx, 'Te ' + fmt(m1), cl.x + 12, cl.y + cl.h / 2 + 1, { size: 15, color: m1 > 1.001 ? '#7bff6b' : m1 < 0.999 ? '#ff8a80' : '#ffffff' });
-        D.text(ctx, '?', cl.x + cl.w / 2, cl.y + cl.h / 2 + 1, { size: 16, align: 'center', color: '#ffd23f' });
-        D.text(ctx, 'Ő ' + fmt(m2), cl.x + cl.w - 12, cl.y + cl.h / 2 + 1, { size: 15, align: 'right', color: m2 > 1.001 ? '#ff8a80' : m2 < 0.999 ? '#7bff6b' : '#ffffff' });
+        D.skew(ctx, cl.x, cl.y, cl.w, cl.h, 9, 5);
+        ctx.fillStyle = 'rgba(20,12,58,0.88)';
+        ctx.fill();
+        D.text(ctx, 'Te ' + fmt(m1), cl.x + 16, cl.y + cl.h / 2 + 1, { size: 15, color: m1 > 1.001 ? '#7bff6b' : m1 < 0.999 ? '#ff8a80' : '#ffffff' });
+        D.text(ctx, '?', cl.x + cl.w / 2, cl.y + cl.h / 2 + 1, { size: 18, align: 'center', color: '#ffd23f', display: true });
+        D.text(ctx, 'Ő ' + fmt(m2), cl.x + cl.w - 16, cl.y + cl.h / 2 + 1, { size: 15, align: 'right', color: m2 > 1.001 ? '#ff8a80' : m2 < 0.999 ? '#7bff6b' : '#ffffff' });
       }
-      D.button(ctx, L.pause.x, L.pause.y, L.pause.w, L.pause.h, '', { color: '#4a3a8c', r: 10 });
+      D.button(ctx, L.pause.x, L.pause.y, L.pause.w, L.pause.h, '', { color: '#3a2f86' });
       ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#1d1433';
-      ctx.lineWidth = 2;
-      for (const px of [L.pause.x + 17, L.pause.x + 29]) {
-        ctx.fillRect(px, L.pause.y + 11, 6, 18);
-        ctx.strokeRect(px, L.pause.y + 11, 6, 18);
+      for (const o of [-9, 3]) {
+        D.skew(ctx, L.pause.x + L.pause.w / 2 + o, L.pause.y + 11, 7, 18, 2, 1);
+        ctx.fill();
       }
-
+      // kevés élet: lüktető vörös keret
+      if (me && me.alive && me.hp / me.maxHp < 0.25 && this.state === 'fight') {
+        const a = 0.22 + 0.16 * Math.sin(TT.time * 6);
+        const g = ctx.createRadialGradient(TT.W / 2, 270, TT.VH * 0.52, TT.W / 2, 270, TT.VW * 0.62);
+        g.addColorStop(0, 'rgba(255,20,50,0)');
+        g.addColorStop(1, `rgba(255,20,50,${a})`);
+        D.fill(ctx, g);
+      }
     },
 
     drawControls(ctx) {
@@ -2123,57 +2228,158 @@
       if (!f) return;
       const L = this.controlsLayout();
       const canAct = c.canAct(f);
+      const keys = !TT.input.isTouch();
+      const B0 = TT.BOT;
+      const sg = ctx.createLinearGradient(0, B0, 0, B0 - 150);
+      sg.addColorStop(0, 'rgba(8,3,28,0.6)');
+      sg.addColorStop(1, 'rgba(8,3,28,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(TT.L, B0 - 150, TT.VW, 150);
+      const tcol = TT.TYPES[f.fig.type].color;
       L.cards.forEach((card, i) => {
-        const mv = card.mv;
-        const m = mv.m;
+        const mv = card.mv, m = mv.m;
         const ready = mv.c >= 1;
-        const col = TT.TYPES[f.fig.type].color;
+        const { x, y, w, h } = card;
+        const k = 13;
+        // a kész kártya kicsit kiemelkedik, a frissen megtelt megpattan
+        this.cardPop = this.cardPop || [0, 0, 0];
+        this.cardPop[i] = ready ? Math.min(1, this.cardPop[i] + 0.12) : 0;
+        const lift = ready ? 5 * U.ease.outBack(this.cardPop[i]) : 0;
         ctx.save();
-        D.button(ctx, card.x, card.y, card.w, card.h, '', { color: ready ? U.shade(col, -0.2) : '#3a2c6e', r: 12, focus: ready && canAct });
-        // töltés
-        ctx.save();
-        D.rr(ctx, card.x + 3, card.y + 3, card.w - 6, card.h - 6, 10);
-        ctx.clip();
-        const fh = (card.h - 6) * mv.c;
-        ctx.fillStyle = ready ? 'rgba(255,255,255,0.12)' : U.rgba(col, 0.45);
-        ctx.fillRect(card.x + 3, card.y + card.h - 3 - fh, card.w - 6, fh);
-        ctx.restore();
-        ctx.restore();
-        D.text(ctx, m.name, card.x + 10, card.y + 20, { size: 17, maxWidth: card.w - 40 });
-        if (m.charged) {
-          D.panel(ctx, card.x + card.w - 62, card.y + card.h - 24, 56, 18, { fill: '#ffd23f', r: 6, lw: 2, shadow: false });
-          D.text(ctx, 'TÖLTÉS ' + TT.CHARGE_T + 'mp', card.x + card.w - 34, card.y + card.h - 15, { size: 10, align: 'center', color: '#1d1433', stroke: false });
+        ctx.translate(0, -lift);
+        D.skew(ctx, x - 2, y + 6 + lift, w + 4, h, k, 8);
+        ctx.fillStyle = 'rgba(8,3,28,0.5)';
+        ctx.fill();
+        if (ready && canAct) {
+          ctx.shadowColor = '#ffffff';
+          ctx.shadowBlur = 12 + Math.sin(TT.time * 6) * 5;
         }
-        const info = m.kind === 'self' ? (m.heal ? 'Gyógyít' : m.shield ? 'Pajzs' : 'Erősít') : 'Sebzés ' + m.power + (m.hits > 1 ? ' ×' + m.hits : '');
-        D.text(ctx, info, card.x + 10, card.y + 44, { size: 14, color: '#ffe9a0' });
+        D.skew(ctx, x, y, w, h, k, 8);
+        ctx.fillStyle = '#1b1248';
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.save();
+        ctx.clip();
+        const fh = h * mv.c;
+        const g = ctx.createLinearGradient(x, y, x + w * 0.2, y + h);
+        g.addColorStop(0, U.shade(tcol, ready ? 0.12 : -0.25));
+        g.addColorStop(1, U.shade(tcol, ready ? -0.28 : -0.5));
+        ctx.fillStyle = g;
+        ctx.fillRect(x, y + h - fh, w, fh);
+        if (!ready) {
+          ctx.fillStyle = 'rgba(255,255,255,0.75)';
+          ctx.fillRect(x, y + h - fh - 1.5, w, 2.5);
+        } else {
+          ctx.globalAlpha = 0.2;
+          ctx.drawImage(D.halftone(), x + w - 170, y, 170, 85);
+          ctx.globalAlpha = 1;
+          const t = ((TT.time * 0.55 + i * 0.2) % 1.8) - 0.3, sx = x + t * (w + 60);
+          ctx.beginPath();
+          ctx.moveTo(sx, y);
+          ctx.lineTo(sx + 26, y);
+          ctx.lineTo(sx + 6, y + h);
+          ctx.lineTo(sx - 20, y + h);
+          ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          ctx.fill();
+        }
+        ctx.restore();
+        D.skew(ctx, x + 1.2, y + 1.2, w - 2.4, h - 2.4, k * 0.96, 7);
+        ctx.lineWidth = ready ? 3 : 1.6;
+        ctx.strokeStyle = ready ? '#ffffff' : 'rgba(255,255,255,0.3)';
+        ctx.stroke();
+        const al = ready ? 1 : 0.8;
+        ctx.globalAlpha = al;
+        D.text(ctx, m.name, x + 18, y + 20, { size: 17, maxWidth: w - (keys ? 50 : 30) });
+        const info = m.kind === 'self' ? (m.heal ? 'Gyógyít' : m.shield ? 'Pajzs' : 'Erősít') : String(m.power) + (m.hits > 1 ? ' ×' + m.hits : '');
+        if (m.kind === 'self') D.text(ctx, info, x + 14, y + 44, { size: 16, color: '#8dffa6' });
+        else {
+          // ütés-ikon és a sebzés nagyban
+          D.star(ctx, x + 22, y + 43, 8.5, 4, 7, 0.2);
+          ctx.fillStyle = '#ffd23f';
+          ctx.fill();
+          D.text(ctx, info, x + 35, y + 44, { size: 20, color: '#ffe9a0', display: true });
+        }
         if (m.eff.length) {
           const e = m.eff[0];
-          D.text(ctx, TT.STATUS[e.s].name + (e.p < 1 ? ' ' + Math.round(e.p * 100) + '%' : ''), card.x + 10, card.y + 64, { size: 13, color: TT.STATUS[e.s].color, maxWidth: card.w - 20 });
+          D.text(ctx, TT.STATUS[e.s].name + (e.p < 1 ? ' ' + Math.round(e.p * 100) + '%' : ''), x + 11, y + 65, { size: 13, color: TT.STATUS[e.s].color, maxWidth: w - (m.charged ? 84 : 26) });
         }
-        D.keycap(ctx, String(i + 1), card.x + card.w - 16, card.y + 16, { size: 12 });
+        if (m.charged) {
+          D.skew(ctx, x + w - 76, y + h - 24, 62, 18, 5, 4);
+          ctx.fillStyle = '#ffd23f';
+          ctx.fill();
+          D.text(ctx, 'TÖLTÉS ' + TT.CHARGE_T + 'mp', x + w - 45, y + h - 14.5, { size: 10, align: 'center', color: '#1d1433', stroke: false });
+        }
+        if (keys) D.keycap(ctx, String(i + 1), x + w - 15, y + 15, { size: 12 });
+        ctx.restore();
       });
-      // szuper
-      const sp = L.sup;
-      const full = f.superM >= 100;
-      D.button(ctx, sp.x, sp.y, sp.w, sp.h, '', { color: full ? '#ffb000' : '#4a3a8c', glow: full && canAct });
-      ctx.save();
-      D.rr(ctx, sp.x + 4, sp.y + 4, sp.w - 8, sp.h - 8, 10);
-      ctx.clip();
-      ctx.fillStyle = full ? 'rgba(255,255,255,0.15)' : 'rgba(192,107,255,0.45)';
-      ctx.fillRect(sp.x, sp.y + sp.h - sp.h * f.superM / 100, sp.w, sp.h * f.superM / 100);
-      ctx.restore();
-      D.text(ctx, 'SZUPER', sp.x + sp.w / 2, sp.y + 28, { size: 24, align: 'center', color: full ? '#ffffff' : '#c8b8f0' });
-      D.text(ctx, full ? f.sup.name : Math.floor(f.superM) + '%', sp.x + sp.w / 2, sp.y + 56, { size: 13, align: 'center', color: '#ffe9a0', maxWidth: sp.w - 12 });
-      D.keycap(ctx, 'R', sp.x + sp.w - 14, sp.y + 14, { size: 11 });
-      // kellék
+      // ---- szuper: kerek mérő, tele állapotban izzik
+      const circ = (o) => [o.x + o.w / 2, o.y + o.h / 2, o.w / 2];
+      {
+        const [cx, cy, r] = circ(L.sup);
+        const full = f.superM >= 100;
+        ctx.save();
+        if (full) {
+          ctx.save();
+          ctx.globalAlpha = 0.55;
+          ctx.translate(cx, cy);
+          ctx.rotate(TT.time * 0.9);
+          ctx.fillStyle = '#ffd23f';
+          for (let i = 0; i < 10; i++) {
+            ctx.rotate(Math.PI / 5);
+            ctx.beginPath();
+            ctx.moveTo(-6, r * 0.9);
+            ctx.lineTo(0, r * (1.35 + 0.12 * Math.sin(TT.time * 7 + i * 2)));
+            ctx.lineTo(6, r * 0.9);
+            ctx.fill();
+          }
+          ctx.restore();
+          ctx.shadowColor = '#ffb000';
+          ctx.shadowBlur = 20 + Math.sin(TT.time * 7) * 7;
+        }
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#1b1248';
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.save();
+        ctx.clip();
+        const lv = cy + r - 2 * r * (f.superM / 100);
+        const g = ctx.createLinearGradient(0, cy - r, 0, cy + r);
+        g.addColorStop(0, full ? '#ffe066' : '#d79bff');
+        g.addColorStop(1, full ? '#ff7a00' : '#6a22d8');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(cx - r, cy + r);
+        for (let q = 0; q <= 8; q++) ctx.lineTo(cx - r + (q / 8) * r * 2, full ? cy - r : lv + Math.sin(TT.time * 4 + q * 1.1) * 2.5);
+        ctx.lineTo(cx + r, cy + r);
+        ctx.fill();
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 1.5, 0, Math.PI * 2);
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = full ? '#ffffff' : 'rgba(255,255,255,0.45)';
+        ctx.stroke();
+        ctx.restore();
+        D.star(ctx, cx, cy - 9, r * 0.36, r * 0.17, 5);
+        ctx.fillStyle = full ? '#ffffff' : 'rgba(255,255,255,0.55)';
+        ctx.fill();
+        D.text(ctx, 'SZUPER', cx, cy + r * 0.42, { size: 18, align: 'center', color: '#ffffff', display: true, lw: 4 });
+        if (full) D.tag(ctx, f.sup.name, U.clamp(cx, TT.L, TT.R - 110), cy - r - 20, { size: 14, color: '#ffe066' });
+        else D.text(ctx, Math.floor(f.superM) + '%', cx, cy + r * 0.76, { size: 12, align: 'center', color: '#e9d8ff', lw: 3 });
+        if (keys) D.keycap(ctx, 'R', cx + r * 0.78, cy - r * 0.72, { size: 12 });
+      }
+      // ---- kellék
       if (!this.p.tutorial) {
-        const it = L.item;
+        const [cx, cy, r] = circ(L.item);
         const left = this.itemLimit - this.itemsUsed;
         const total = Object.values(TT.save.items || {}).reduce((a, b) => a + b, 0);
-        D.button(ctx, it.x, it.y, it.w, it.h, '', { color: left > 0 && total > 0 ? '#2a9d8f' : '#4a4460' });
-        // pizzaszelet ikon
+        const on = left > 0 && total > 0;
+        D.roundButton(ctx, cx, cy, r, '', { color: on ? '#12a594' : '#4a4470' });
         ctx.save();
-        ctx.translate(it.x + it.w / 2, it.y + 30);
+        ctx.globalAlpha = on ? 1 : 0.55;
+        ctx.translate(cx, cy - 3);
+        ctx.rotate(0.25);
+        ctx.scale(1.15, 1.15);
         ctx.beginPath();
         ctx.moveTo(0, -14);
         ctx.lineTo(13, 10);
@@ -2184,48 +2390,72 @@
         ctx.lineWidth = 2.5;
         ctx.strokeStyle = '#1d1433';
         ctx.stroke();
-        ctx.fillStyle = '#d62828';
+        ctx.fillStyle = '#e03131';
         ctx.beginPath();
         ctx.arc(-2, 2, 3, 0, Math.PI * 2);
         ctx.arc(4, 6, 2.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-        D.text(ctx, this.itemLimit ? `KELLÉK ${left}/${this.itemLimit}` : 'NINCS KELLÉK', it.x + it.w / 2, it.y + 62, { size: 15, align: 'center' });
-        D.keycap(ctx, 'F', it.x + it.w - 14, it.y + 14, { size: 11 });
+        D.text(ctx, 'KELLÉK', cx, cy + r + 9, { size: 13, align: 'center' });
+        if (this.itemLimit) D.badge(ctx, cx + r * 0.75, cy - r * 0.7, String(left), { r: 11, color: on ? '#ff3d5a' : '#6a6490' });
+        if (keys) D.keycap(ctx, 'F', cx - r * 0.8, cy - r * 0.75, { size: 11 });
       }
-      // blokk
-      const bl = L.block;
-      const bon = f.blocking;
-      // bejövő támadásnál a gomb is jelez: sárgán villog, a tökéletes blokk ablakban zölden világít
-      const inc = this.incoming();
-      if (inc && !bon) {
-        const hot = inc.tt <= inc.me.pw;
+      // ---- blokk
+      {
+        const [cx, cy, r] = circ(L.block);
+        const on = f.blocking;
+        // bejövő támadásnál a gomb is jelez: sárgán villog, a tökéletes blokk ablakban zölden világít
+        const inc = this.incoming();
+        if (inc && !on) {
+          const hot = inc.tt <= inc.me.pw;
+          ctx.save();
+          ctx.globalAlpha = hot ? 1 : 0.7 + 0.3 * Math.sin(TT.time * 18);
+          ctx.lineWidth = hot ? 10 : 7;
+          ctx.strokeStyle = hot ? '#5dff7a' : '#ffd23f';
+          ctx.shadowColor = ctx.strokeStyle;
+          ctx.shadowBlur = 18;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r + 9, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        D.roundButton(ctx, cx, cy, r, '', { color: on ? '#1fbf55' : '#2f7dff', pressed: on });
+        const oy = on ? 4 : 0;
+        // a pajzs ereje körben
         ctx.save();
-        ctx.globalAlpha = hot ? 0.95 : 0.7 + 0.3 * Math.sin(TT.time * 18);
-        ctx.lineWidth = hot ? 9 : 7;
-        ctx.strokeStyle = hot ? '#7bff6b' : '#ffd23f';
-        D.rr(ctx, bl.x - 5, bl.y - 5, bl.w + 10, bl.h + 10, 18);
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(cx, cy + oy, r - 7, Math.PI * 0.75, Math.PI * 2.25);
+        ctx.strokeStyle = 'rgba(8,3,28,0.45)';
         ctx.stroke();
+        if (f.guard > 1) {
+          ctx.beginPath();
+          ctx.arc(cx, cy + oy, r - 7, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * (f.guard / 100)));
+          ctx.strokeStyle = f.guard > 35 ? '#d6f3ff' : '#ff8a5a';
+          ctx.stroke();
+        }
+        ctx.translate(cx, cy - 7 + oy);
+        ctx.scale(1.35, 1.35);
+        ctx.beginPath();
+        ctx.moveTo(0, -16);
+        ctx.lineTo(15, -10);
+        ctx.quadraticCurveTo(14, 10, 0, 18);
+        ctx.quadraticCurveTo(-14, 10, -15, -10);
+        ctx.closePath();
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(0, -16);
+        ctx.lineTo(15, -10);
+        ctx.quadraticCurveTo(14, 10, 0, 18);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(47,125,255,0.28)';
+        ctx.fill();
         ctx.restore();
+        D.text(ctx, 'BLOKK', cx, cy + r * 0.58 + oy, { size: 19, align: 'center', display: true, lw: 4 });
+        if (keys) D.keycap(ctx, 'Szóköz', cx, cy - r - 12, { size: 11 });
       }
-      D.button(ctx, bl.x, bl.y, bl.w, bl.h, '', { color: bon ? '#2ecc71' : '#3f6fd8', pressed: bon });
-      ctx.save();
-      const cx = bl.x + bl.w / 2, cy = bl.y + 30 + (bon ? 3 : 0);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - 16);
-      ctx.lineTo(cx + 15, cy - 10);
-      ctx.quadraticCurveTo(cx + 14, cy + 10, cx, cy + 18);
-      ctx.quadraticCurveTo(cx - 14, cy + 10, cx - 15, cy - 10);
-      ctx.closePath();
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = '#1d1433';
-      ctx.stroke();
-      ctx.restore();
-      D.text(ctx, 'BLOKK', cx, bl.y + 64 + (bon ? 3 : 0), { size: 17, align: 'center' });
-      D.bar(ctx, bl.x + 10, bl.y - 12, bl.w - 20, 8, f.guard / 100, { color: '#9be7ff' });
-      if (!TT.input.isTouch()) D.text(ctx, 'Szóköz', bl.x + bl.w / 2, bl.y - 24, { size: 12, align: 'center', color: '#c8c0e8', lw: 3 });
     },
 
     drawTip(ctx) {
@@ -2233,53 +2463,83 @@
       const a = Math.min(1, tp.t / 0.2) * Math.min(1, (tp.dur - tp.t) / 0.4);
       ctx.save();
       ctx.globalAlpha = a;
-      const lines = D.wrap(ctx, tp.text, 560, 19);
-      const h = 24 + lines.length * 24;
-      D.panel(ctx, TT.W / 2 - 300, 150, 600, h, { fill: '#fdf6e3', r: 14, lw: 3 });
-      lines.forEach((l, i) => D.text(ctx, l, TT.W / 2, 150 + 24 + i * 24, { size: 19, align: 'center', color: '#1b1140', stroke: false }));
+      const lines = D.wrap(ctx, tp.text, 540, 19);
+      const h = 26 + lines.length * 24, y = TT.TOP + 146 - (1 - a) * 16;
+      D.skew(ctx, TT.W / 2 - 304, y + 5, 608, h, 16, 8);
+      ctx.fillStyle = 'rgba(8,3,28,0.5)';
+      ctx.fill();
+      D.skew(ctx, TT.W / 2 - 304, y, 608, h, 16, 8);
+      ctx.fillStyle = '#ffd23f';
+      ctx.fill();
+      D.skew(ctx, TT.W / 2 - 298, y + 4, 600, h - 8, 15, 6);
+      ctx.fillStyle = '#fffbe9';
+      ctx.fill();
+      lines.forEach((l, i) => D.text(ctx, l, TT.W / 2, y + 25 + i * 24, { size: 19, align: 'center', color: '#1b1140', stroke: false }));
       ctx.restore();
     },
 
+    // bemutatkozás: előbb a te csapatod, aztán az ellenfél, közben a kamera közel megy hozzájuk
     drawVs(ctx) {
-      const k = this.t / 1.7;
-      const inK = U.ease.outBack(U.clamp(k * 3, 0, 1));
-      const outK = U.clamp((k - 0.8) / 0.2, 0, 1);
-      ctx.save();
-      ctx.globalAlpha = 1 - outK;
-      ctx.fillStyle = 'rgba(10,5,25,0.55)';
-      ctx.fillRect(0, 0, TT.W, TT.H);
-      // két sáv
-      ctx.save();
-      ctx.translate(-TT.W * (1 - inK), 0);
-      ctx.beginPath();
-      ctx.moveTo(0, 150);
-      ctx.lineTo(TT.W * 0.58, 150);
-      ctx.lineTo(TT.W * 0.5, 270);
-      ctx.lineTo(0, 270);
-      ctx.closePath();
-      ctx.fillStyle = '#3fa7ff';
-      ctx.fill();
-      D.text(ctx, 'TITÁNOK', 60, 210, { size: 54, color: '#ffffff' });
-      this.drawSynergy(ctx, 0, 60, 250, 'left');
-      ctx.restore();
-      ctx.save();
-      ctx.translate(TT.W * (1 - inK), 0);
-      ctx.beginPath();
-      ctx.moveTo(TT.W, 290);
-      ctx.lineTo(TT.W * 0.42, 290);
-      ctx.lineTo(TT.W * 0.5, 410);
-      ctx.lineTo(TT.W, 410);
-      ctx.closePath();
-      ctx.fillStyle = '#e84545';
-      ctx.fill();
-      D.text(ctx, this.en.name.toUpperCase(), TT.W - 60, 350, { size: 44, align: 'right', color: '#ffffff', maxWidth: 480 });
-      this.drawSynergy(ctx, 1, TT.W - 60, 390, 'right');
-      ctx.restore();
-      const vs = 0.5 + inK * 0.5 + Math.sin(TT.time * 10) * 0.03;
-      ctx.translate(TT.W / 2, 280);
-      ctx.scale(vs, vs);
-      D.text(ctx, 'VS', 0, 0, { size: 96, align: 'center', color: '#ffd23f', lw: 14 });
-      ctx.restore();
+      const p = U.clamp(this.t / this.vsT, 0, 1);
+      const L = TT.L, R = TT.R, W = TT.VW;
+      // mozis csíkok
+      const bar = 46 * U.ease.outCubic(U.clamp(this.t / 0.25, 0, 1)) * (1 - U.clamp((p - 0.92) / 0.08, 0, 1));
+      ctx.fillStyle = '#0b0524';
+      ctx.fillRect(L, TT.TOP, W, bar);
+      ctx.fillRect(L, TT.BOT - bar, W, bar);
+      const strip = (s, k) => {
+        if (k <= 0) return;
+        const inK = U.ease.outCubic(U.clamp(k / 0.18, 0, 1)), out = U.clamp((k - 0.88) / 0.12, 0, 1);
+        const y = TT.BOT - 206, h = 112, w = Math.min(W * 0.72, 760);
+        const right = s === 1;
+        const off = (1 - inK + out * out) * (w + 40);
+        ctx.save();
+        ctx.translate(right ? off : -off, 0);
+        const x0 = right ? R - w : L - 40;
+        const col = right ? '#e8354d' : '#2f7dff';
+        D.skew(ctx, x0 - (right ? 22 : -22), y + 12, w + 40, h, 40, 4);
+        ctx.fillStyle = right ? '#ffd23f' : '#ffffff';
+        ctx.fill();
+        D.skew(ctx, x0, y, w + 40, h, 40, 4);
+        const g = ctx.createLinearGradient(x0, y, x0 + w, y + h);
+        g.addColorStop(0, U.shade(col, right ? -0.3 : 0.1));
+        g.addColorStop(1, U.shade(col, right ? 0.08 : -0.3));
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.save();
+        ctx.clip();
+        ctx.globalAlpha = 0.2;
+        ctx.drawImage(D.halftone(), right ? R - 440 : x0, y - 40, 440, 220);
+        ctx.restore();
+        const c = this.c.sides[s];
+        const name = right ? this.en.name.toUpperCase() : 'TITÁNOK';
+        const tx = right ? R - 46 : L + 46;
+        D.text(ctx, name, tx, y + 42, { size: 58, align: right ? 'right' : 'left', maxWidth: w - 90, display: true, lw: 9 });
+        D.text(ctx, c.fighters.map((f) => f.fig.short).join('  ·  '), tx + (right ? -4 : 2), y + 82, { size: 19, align: right ? 'right' : 'left', color: '#ffe9a0', maxWidth: w - 110 });
+        this.drawSynergy(ctx, s, tx, y + h + 30, right ? 'right' : 'left');
+        ctx.restore();
+      };
+      strip(0, p / 0.46);
+      strip(1, (p - 0.46) / 0.54);
+      // VS villanás a váltásnál
+      const v = (p - 0.36) / 0.24;
+      if (v > 0 && v < 1) {
+        const sc = U.ease.outBack(U.clamp(v * 4, 0, 1)) * (1 + v * 0.12), a = 1 - U.clamp((v - 0.75) / 0.25, 0, 1);
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.translate(TT.W / 2 + TT.VW * 0.16 * (1 - U.clamp((v - 0.45) * 4, 0, 1)), 196);
+        ctx.scale(sc, sc);
+        ctx.rotate(-0.08);
+        D.star(ctx, 0, 0, 120, 74, 12, TT.time * 0.6);
+        ctx.fillStyle = '#ff3d5a';
+        ctx.fill();
+        ctx.lineWidth = 7;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        D.text(ctx, 'VS', 0, 4, { size: 104, align: 'center', color: '#ffd23f', lw: 16, display: true });
+        ctx.restore();
+      }
+      if (this.t > 0.5 && !this.p.tutorial) D.text(ctx, 'Koppints az átugráshoz', R - 24, TT.TOP + 24, { size: 14, align: 'right', color: '#cfc4ff', alpha: 0.8 });
     },
 
     drawSynergy(ctx, s, x, y, align) {
@@ -2288,14 +2548,34 @@
       D.text(ctx, `Csapatbónusz: ${TT.TEAM_NAMES[syn.team]} ×${syn.n} (+${Math.round(syn.bonus * 100)}%)`, x, y, { size: 18, align, color: '#ffe066' });
     },
 
+    drawCount(ctx) {
+      const k = this.t / 1.2, first = k < 0.5;
+      const kk = first ? k / 0.5 : (k - 0.5) / 0.5;
+      const sc = (first ? 1.5 - 0.5 * U.ease.outCubic(Math.min(1, kk * 3)) : 0.5 + 0.6 * U.ease.outBack(Math.min(1, kk * 2.6))) * (1 + kk * 0.05);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, kk * 6) * (1 - U.clamp((kk - 0.82) / 0.18, 0, 1));
+      ctx.translate(TT.W / 2, 246);
+      ctx.scale(sc, sc);
+      ctx.rotate(-0.05);
+      if (!first) {
+        D.star(ctx, 0, 0, 235, 128, 16, 0.1);
+        ctx.fillStyle = 'rgba(255,61,90,0.92)';
+        ctx.fill();
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      }
+      D.text(ctx, first ? 'KÉSZ?' : 'HARC!', 0, 4, { size: first ? 92 : 116, align: 'center', color: first ? '#ffffff' : '#ffd23f', lw: 16, display: true });
+      ctx.restore();
+    },
+
     drawFinish(ctx) {
       const won = this.c.winner === 0;
-      const k = U.ease.outBack(U.clamp(this.t / 0.5, 0, 1));
+      const k = U.ease.outBack(U.clamp(this.t / 0.45, 0, 1));
       ctx.save();
-      ctx.translate(TT.W / 2, 220);
+      ctx.translate(TT.W / 2, TT.TOP + 142);
       ctx.scale(k, k);
-      ctx.rotate(Math.sin(TT.time * 3) * 0.03);
-      D.text(ctx, won ? 'GYŐZELEM!' : this.forfeit ? 'FELADVA' : 'VERESÉG', 0, 0, { size: 86, align: 'center', color: won ? '#ffd23f' : '#ff6b6b', lw: 14 });
+      D.banner(ctx, won ? 'GYŐZELEM!' : this.forfeit ? 'FELADVA' : 'VERESÉG', 0, 0, { size: 84, color: won ? '#ff9a1f' : '#6a3a9a', textColor: won ? '#fff6c8' : '#ffd6e0', tilt: -0.03 });
       ctx.restore();
     },
 
@@ -2304,74 +2584,69 @@
     drawResults(ctx) {
       const r = this.results;
       const a = U.clamp(r.t / 0.3, 0, 1);
+      const T0 = TT.TOP, B0 = TT.BOT;
       ctx.save();
-      // enyhe sötétítés felül és alul, a csapat középen jól látszik
-      const shade = ctx.createLinearGradient(0, 0, 0, TT.H);
-      shade.addColorStop(0, `rgba(10,5,25,${0.75 * a})`);
-      shade.addColorStop(0.3, `rgba(10,5,25,${0.15 * a})`);
-      shade.addColorStop(0.62, `rgba(10,5,25,${0.2 * a})`);
-      shade.addColorStop(1, `rgba(10,5,25,${0.85 * a})`);
-      ctx.fillStyle = shade;
-      ctx.fillRect(0, 0, TT.W, TT.H);
+      const shade = ctx.createLinearGradient(0, T0, 0, B0);
+      shade.addColorStop(0, `rgba(8,3,28,${0.6 * a})`);
+      shade.addColorStop(0.28, 'rgba(8,3,28,0)');
+      shade.addColorStop(0.6, `rgba(8,3,28,${0.1 * a})`);
+      shade.addColorStop(1, `rgba(8,3,28,${0.88 * a})`);
+      D.fill(ctx, shade);
       ctx.globalAlpha = a;
-      // szalag
       const pop = U.ease.outBack(U.clamp(r.t / 0.45, 0, 1));
-      const col = r.won ? '#ffb000' : '#7a4a9a', colD = r.won ? '#c77700' : '#4a2a5a';
       ctx.save();
-      ctx.translate(TT.W / 2, 62);
+      ctx.translate(TT.W / 2, T0 + 54);
       ctx.scale(pop, pop);
-      for (const sgn of [-1, 1]) {
-        ctx.fillStyle = colD;
-        ctx.beginPath();
-        ctx.moveTo(sgn * 190, -18);
-        ctx.lineTo(sgn * 250, -18);
-        ctx.lineTo(sgn * 230, 6);
-        ctx.lineTo(sgn * 250, 30);
-        ctx.lineTo(sgn * 190, 30);
-        ctx.closePath();
-        ctx.fill();
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = '#120a2c';
-        ctx.stroke();
-      }
-      D.panel(ctx, -210, -34, 420, 62, { fill: col, r: 14, lw: 4 });
-      D.text(ctx, r.won ? 'GYŐZELEM!' : 'VERESÉG', 0, -2, { size: 46, align: 'center', color: r.won ? '#fffbe0' : '#ffd6e0' });
+      D.banner(ctx, r.won ? 'GYŐZELEM!' : 'VERESÉG', 0, 0, { size: 52, color: r.won ? '#ff9a1f' : '#6a3a9a', textColor: r.won ? '#fff6c8' : '#ffd6e0', tilt: -0.015 });
       ctx.restore();
       if (r.won) {
         const shown = Math.floor(r.coins * U.clamp((r.t - 0.3) / 0.8, 0, 1));
-        const cw = D.measure(ctx, '+' + shown, 24) + 62;
-        D.panel(ctx, TT.W / 2 - cw / 2, 104, cw, 36, { fill: '#1b1140', r: 18, lw: 3, stroke: '#ffd23f' });
-        D.coin(ctx, TT.W / 2 - cw / 2 + 22, 122, 12);
-        D.text(ctx, '+' + shown, TT.W / 2 - cw / 2 + 42, 123, { size: 24, color: '#ffd23f' });
+        const cw = D.measure(ctx, '+' + shown, 26) + 74;
+        D.skew(ctx, TT.W / 2 - cw / 2, T0 + 102, cw, 38, 11, 7);
+        ctx.fillStyle = 'rgba(20,12,58,0.92)';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#ffd23f';
+        ctx.stroke();
+        D.coin(ctx, TT.W / 2 - cw / 2 + 28, T0 + 121, 13);
+        D.text(ctx, '+' + shown, TT.W / 2 - cw / 2 + 50, T0 + 122, { size: 26, color: '#ffd23f', display: true });
       } else {
         const sub = this.forfeit ? 'Feladtad a harcot — ezért nem jár tapasztalat.'
           : this.p.noRetry ? 'A figurák kevés tapasztalatot kaptak.' : 'A figurák kevés tapasztalatot kaptak. Próbáld újra!';
-        D.text(ctx, sub, TT.W / 2, 122, { size: 18, align: 'center', color: '#e8e2ff' });
+        D.text(ctx, sub, TT.W / 2, T0 + 112, { size: 18, align: 'center', color: '#e8e2ff' });
       }
       // tapasztalat-kártyák
-      const n = r.rows.length, cw = 284, gap = 12;
+      const n = r.rows.length, gap = 12, cw = Math.min(300, (TT.VW - 40 - gap * (n - 1)) / n);
       const cx0 = TT.W / 2 - (n * cw + (n - 1) * gap) / 2;
       r.rows.forEach((row, i) => {
         const fig = TT.FIG[row.id];
         const k1 = U.ease.outCubic(U.clamp((r.t - 0.15 - i * 0.1) / 0.4, 0, 1));
-        const x = cx0 + i * (cw + gap), y = 402 + (1 - k1) * 40;
+        const x = cx0 + i * (cw + gap), y = B0 - 146 + (1 - k1) * 60, h = 76;
         ctx.save();
         ctx.globalAlpha *= k1;
-        D.panel(ctx, x, y, cw, 70, { fill: 'rgba(27,17,64,0.92)', r: 14, lw: 3, stroke: TT.RARITY[fig.rarity].ring });
-        ctx.drawImage(TT.art.figureCanvas(row.id, 96), x + 4, y + 2, 64, 64);
+        D.skew(ctx, x, y + 5, cw, h, 14, 8);
+        ctx.fillStyle = 'rgba(8,3,28,0.5)';
+        ctx.fill();
+        D.skew(ctx, x, y, cw, h, 14, 8);
+        const g = ctx.createLinearGradient(x, y, x + cw, y + h);
+        g.addColorStop(0, '#3a2a9a');
+        g.addColorStop(1, '#1b1248');
+        ctx.fillStyle = g;
+        ctx.fill();
+        this.portrait(ctx, { fig, id: row.id, side: 0, alive: true }, x + 8, y + 5, 66);
         const k2 = U.clamp((r.t - 0.4 - i * 0.15) / 0.9, 0, 1);
         const showUp = row.ups > 0 && k2 >= 1;
-        D.text(ctx, fig.short, x + 70, y + 20, { size: 18 });
-        D.text(ctx, '+' + row.xp + ' XP', x + cw - 12, y + 20, { size: 16, align: 'right', color: '#e8e2ff' });
-        D.text(ctx, 'Szint ' + (showUp ? row.after.lvl : row.before.lvl), x + 70, y + 42, { size: 14, color: '#ffd23f' });
+        D.text(ctx, fig.short, x + 88, y + 20, { size: 19, maxWidth: cw - 170 });
+        D.text(ctx, '+' + row.xp + ' XP', x + cw - 16, y + 20, { size: 16, align: 'right', color: '#7bff9b' });
+        D.text(ctx, 'Szint ' + (showUp ? row.after.lvl : row.before.lvl), x + 86, y + 42, { size: 15, color: '#ffd23f' });
         let frac;
         if (row.ups > 0) frac = k2 < 0.6 ? U.lerp(row.before.xp / TT.xpToNext(row.before.lvl), 1, k2 / 0.6) : (row.after.xp / TT.xpToNext(row.after.lvl)) * ((k2 - 0.6) / 0.4);
         else frac = U.lerp(row.before.xp / TT.xpToNext(row.before.lvl), row.after.xp / TT.xpToNext(row.after.lvl), k2);
-        D.bar(ctx, x + 70, y + 52, cw - 84, 10, frac, { color: '#c06bff' });
+        D.bar(ctx, x + 84, y + 54, cw - 102, 11, frac, { color: '#b45cff' });
         if (showUp) {
           const p = 1 + Math.sin(TT.time * 8) * 0.06;
           ctx.save();
-          ctx.translate(x + cw - 64, y + 42);
+          ctx.translate(x + cw - 66, y + 42);
           ctx.scale(p, p);
           D.text(ctx, 'SZINTLÉPÉS!', 0, 0, { size: 15, align: 'center', color: '#7bff6b' });
           ctx.restore();
@@ -2380,20 +2655,20 @@
       });
       // kapott figurák a szalag alatt
       if (r.figs.length) {
-        const fy = 238;
+        const fy = T0 + 238;
         r.figs.forEach((f, i) => {
           const fx = TT.W / 2 - (r.figs.length - 1) * 130 / 2 + i * 130;
           const k3 = U.ease.outBack(U.clamp((r.t - 1.0 - i * 0.2) / 0.5, 0, 1));
           ctx.save();
           ctx.translate(fx, fy);
           ctx.scale(k3, k3);
-          const g = ctx.createRadialGradient(0, -20, 4, 0, -20, 70);
-          g.addColorStop(0, 'rgba(255,240,160,0.7)');
+          const g = ctx.createRadialGradient(0, -20, 4, 0, -20, 90);
+          g.addColorStop(0, 'rgba(255,240,160,0.85)');
           g.addColorStop(1, 'rgba(255,240,160,0)');
           ctx.fillStyle = g;
-          ctx.fillRect(-70, -90, 140, 140);
-          ctx.drawImage(TT.art.figureCanvas(f.id, 96), -44, -74, 88, 88);
-          D.text(ctx, (f.isNew ? 'ÚJ: ' : '+' + f.xp + ' XP: ') + TT.FIG[f.id].short, 0, 28, { size: 16, align: 'center', color: f.isNew ? '#7bff6b' : '#ffe9a0' });
+          ctx.fillRect(-90, -110, 180, 180);
+          ctx.drawImage(TT.art.figureCanvas(f.id, 128), -52, -84, 104, 104);
+          D.tag(ctx, (f.isNew ? 'ÚJ: ' : '+' + f.xp + ' XP: ') + TT.FIG[f.id].short, 0, 32, { size: 16, color: f.isNew ? '#7bff6b' : '#ffe9a0' });
           ctx.restore();
         });
       }

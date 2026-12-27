@@ -339,7 +339,10 @@
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\n' + FPARS + (o.fpars || ''))
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-          ${o.ground ? '' : `if (uHole.w > 0.5 && vWp.y > uHoleY && vViewPosition.z < uHoleD) {
+          ${o.ground ? '' : `if (uHole.w > 1.5) {
+            // harc a városban: a harcolók előtti fák, lámpák nem takarhatnak
+            if (vWp.y > 0.12 && vWp.z > uHole.z && abs(vWp.x - uHole.x) < uHole.y) discard;
+          } else if (uHole.w > 0.5 && vWp.y > uHoleY && vViewPosition.z < uHoleD) {
             float hd = distance(gl_FragCoord.xy, uHole.xy) / uHole.z;
             if (hd < 1.0 && ttIgn(gl_FragCoord.xy) > smoothstep(0.42, 1.0, hd) * 0.96 + 0.04) discard;
           }`}`)
