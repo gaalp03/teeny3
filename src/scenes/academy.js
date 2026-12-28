@@ -299,7 +299,7 @@
         mx = I.stick.x;
         my = I.stick.y;
       }
-      const aBtn = { x: TT.W - 110, y: TT.H - 110, r: 46 };
+      const aBtn = { x: TT.R - 92, y: TT.BOT - 92, r: 52 };
       for (const tp of I.taps) {
         if (tp.x < TT.W * 0.5 && !this.joy) this.joy = { id: tp.id, ox: tp.x, oy: tp.y, x: tp.x, y: tp.y };
       }
@@ -307,6 +307,8 @@
         const ptr = I.pointers.get(this.joy.id);
         if (!ptr) this.joy = null;
         else {
+          this.joy.x = ptr.x;
+          this.joy.y = ptr.y;
           const dx = ptr.x - this.joy.ox, dy = ptr.y - this.joy.oy, d = Math.hypot(dx, dy);
           if (d > 8) {
             mx = dx / Math.max(d, 50);
@@ -373,6 +375,37 @@
       }
       D.panel(ctx, x + w / 2 - 74, y - 40, 148, 28, { fill: '#ffd23f', r: 8, lw: 3, shadow: false });
       D.text(ctx, sign, x + w / 2, y - 26, { size: 14, align: 'center', color: INK, stroke: false });
+    },
+
+    // 3D szoba: a szereplők képpont-helyeiből a színpad számol méterre
+    stage3d() {
+      if (!TT.g3 || !TT.g3.Interior || !TT.g3.enabled() || !this.pl) return null;
+      if (!this.s3) {
+        const S = this.s3 = new TT.g3.Interior('academy');
+        S.onSync = () => this.sync3d(S);
+        S.look.x = 0;
+      }
+      return this.s3.stage;
+    },
+    exit() {
+      if (this.s3) this.s3.dispose();
+      this.s3 = null;
+    },
+    sync3d(S) {
+      const HD = TT.g3.HEAD, pl = this.pl;
+      const list = this.npcs.map((n) => ({
+        key: n.who, id: n.who, x: n.x, y: n.y, h: n.who === 'silkie' ? 0.95 : 1.62, head: n.face * 0.5 - (n.x - 480) * 0.0008, hop: n.float ? 0.28 + Math.sin(this.t * 2) * 0.1 : 0,
+      }));
+      const h = hiveSave();
+      S.setBoard(Math.max(h.best || 0, h.run || 0), h.clears || 0);
+      list.push({ key: 'pl', id: 'robin', x: pl.x, y: pl.y, head: HD[pl.dir], moving: pl.moving, walk: pl.walk, paint: TT.paintOf('robin') });
+      S.sync(list);
+      S.focus = pl;
+    },
+    // a képpont-hely a képernyőn (feliratokhoz)
+    onScreen(x, y, h) {
+      const p = this.s3.project(x, y, h);
+      return { x: U.clamp(p.x, TT.L + 60, TT.R - 60), y: Math.max(TT.TOP + 80, p.y) };
     },
 
     drawRoom(ctx) {
@@ -469,6 +502,10 @@
     },
 
     draw(ctx) {
+      if (this.s3) {
+        this.drawHud(ctx);
+        return;
+      }
       this.drawRoom(ctx);
       const items = [];
       const shadow = (x, y) => {
@@ -498,19 +535,21 @@
       });
       items.sort((a, b) => a.y - b.y);
       for (const it of items) it.draw();
-      D.panel(ctx, 12, 12, 270, 44, { fill: '#2b1e5c', r: 12, lw: 2.5 });
-      D.text(ctx, 'H.I.V.E. Akadémia', 147, 35, { size: 22, align: 'center', color: '#ffd23f' });
+      this.drawHud(ctx);
+    },
+
+    drawHud(ctx) {
+      D.banner(ctx, 'H.I.V.E. AKADÉMIA', TT.L + 150, TT.TOP + 34, { size: 25, color: '#e09a10' });
+      // interakció jelzés
       const p = this.prompt;
+      const touch = TT.input.isTouch();
       if (p && !TT.ui.overlayActive()) {
-        const touch = TT.input.isTouch();
-        const w = D.measure(ctx, p.label, 16) + (touch ? 22 : 46);
-        const b = Math.sin(TT.time * 6) * 2;
-        D.panel(ctx, p.x - w / 2, p.y - 16 + b, w, 30, { fill: '#fdf6e3', r: 10, lw: 2.5, shadow: false });
-        if (!touch) D.keycap(ctx, 'E', p.x - w / 2 + 18, p.y - 1 + b, { size: 12, color: '#ffd23f' });
-        D.text(ctx, p.label, touch ? p.x : p.x + 12, p.y + b, { size: 16, align: 'center', color: '#1b1140', stroke: false });
+        const q = this.s3 ? (p.npc ? this.onScreen(p.npc.x, p.npc.y, p.npc.who === 'silkie' ? 1.25 : 2.05) : this.onScreen(p.x, p.y + 40, p.id === 'door' ? -0.35 : 1.5)) : p;
+        D.tag(ctx, p.label, q.x, q.y + Math.sin(TT.time * 6) * 2, { size: 17, key: touch ? null : 'E' });
       }
-      if (TT.input.isTouch()) {
-        D.roundButton(ctx, TT.W - 110, TT.H - 110, 46, 'A', { color: '#ff6b35', alpha: p ? 0.95 : 0.55, size: 34 });
+      if (touch) {
+        D.roundButton(ctx, TT.R - 92, TT.BOT - 92, 50, 'A', { color: '#ff5a2a', alpha: p ? 1 : 0.55, size: 36 });
+        if (this.joy) TT.drawJoy(ctx, this.joy);
       }
       TT.fx.draw(ctx, 1);
     },

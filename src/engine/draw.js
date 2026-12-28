@@ -47,171 +47,10 @@
   }
   D.halftone = halftone;
 
-  // ferde (paralelogramma) lekerekített forma
-  D.skew = function (ctx, x, y, w, h, k, r) {
-    r = Math.min(r, h / 2, w / 4);
-    const P = [[x + k, y], [x + w, y], [x + w - k, y + h], [x, y + h]];
-    ctx.beginPath();
-    for (let i = 0; i < 4; i++) {
-      const p = P[i], q = P[(i + 1) % 4], o = P[(i + 3) % 4];
-      const a = Math.atan2(o[1] - p[1], o[0] - p[0]);
-      if (i === 0) ctx.moveTo(p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r);
-      else ctx.lineTo(p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r);
-      ctx.quadraticCurveTo(p[0], p[1], p[0] + Math.cos(Math.atan2(q[1] - p[1], q[0] - p[0])) * r, p[1] + Math.sin(Math.atan2(q[1] - p[1], q[0] - p[0])) * r);
-    }
-    ctx.closePath();
-  };
-
   D.isLight = (c) => {
     if (typeof c !== 'string' || c[0] !== '#') return false;
     const [r, g, b] = U.hexToRgb(c);
     return r * 0.3 + g * 0.59 + b * 0.11 > 170;
-  };
-
-  D.panel = function (ctx, x, y, w, h, o) {
-    o = o || {};
-    const r = Math.min(o.r != null ? o.r : 16, h / 2);
-    const fill = col(o.fill || '#2b1e5c');
-    const hex = fill[0] === '#' && fill.length === 7;
-    const light = hex && D.isLight(fill);
-    const big = w > 170 && h > 74;
-    ctx.save();
-    if (o.shadow !== false) {
-      ctx.fillStyle = 'rgba(8,3,28,0.38)';
-      D.rr(ctx, x, y + (big ? 7 : 4), w, h, r);
-      ctx.fill();
-    }
-    D.rr(ctx, x, y, w, h, r);
-    if (o.grad !== false && hex) {
-      const g = ctx.createLinearGradient(0, y, w * 0.12, y + h);
-      g.addColorStop(0, U.shade(fill, light ? 0.3 : 0.1));
-      g.addColorStop(1, U.shade(fill, light ? -0.05 : -0.24));
-      ctx.fillStyle = g;
-    } else ctx.fillStyle = fill;
-    if (o.alpha != null) ctx.globalAlpha *= o.alpha;
-    ctx.fill();
-    if (big && o.dots !== false) {
-      ctx.save();
-      ctx.clip();
-      ctx.globalAlpha *= light ? 0.5 : 0.075;
-      if (light) ctx.globalCompositeOperation = 'overlay';
-      const dw = Math.min(w, 420), dh = dw * 0.5;
-      ctx.drawImage(halftone(), x + w - dw, y + h - Math.min(dh, h), dw, dh);
-      ctx.restore();
-    }
-    if (o.stroke !== false) {
-      const sc = col(o.stroke || (light ? INK : 'rgba(255,255,255,0.2)'));
-      const inked = sc === INK && !light;
-      ctx.lineWidth = inked ? 2 : Math.min(3, o.lw || 2.5);
-      ctx.strokeStyle = inked ? 'rgba(255,255,255,0.2)' : sc;
-      D.rr(ctx, x + 1, y + 1, w - 2, h - 2, Math.max(2, r - 1));
-      ctx.stroke();
-      if (big && !light) {
-        // fényes felső él
-        const g = ctx.createLinearGradient(x, 0, x + w, 0);
-        g.addColorStop(0, 'rgba(255,255,255,0)');
-        g.addColorStop(0.3, 'rgba(255,255,255,0.65)');
-        g.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.strokeStyle = g;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(x + r, y + 1);
-        ctx.lineTo(x + w - r, y + 1);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-  };
-
-  // címsáv: ferde, színes szalag nagy felirattal
-  D.banner = function (ctx, str, cx, cy, o) {
-    o = o || {};
-    const size = o.size || 32;
-    const c = col(o.color || '#ff4f81');
-    const w = (o.w || D.measure(ctx, str, size) + size * 1.9), h = size * 1.42, x = cx - w / 2, y = cy - h / 2;
-    ctx.save();
-    if (o.tilt) {
-      ctx.translate(cx, cy);
-      ctx.rotate(o.tilt);
-      ctx.translate(-cx, -cy);
-    }
-    D.skew(ctx, x - 3, y + 6, w + 6, h, h * 0.3, 5);
-    ctx.fillStyle = 'rgba(8,3,28,0.5)';
-    ctx.fill();
-    D.skew(ctx, x - 5, y - 1, w + 10, h + 4, h * 0.3, 6);
-    ctx.fillStyle = o.edge || '#ffffff';
-    ctx.fill();
-    D.skew(ctx, x, y + 1, w, h, h * 0.3, 4);
-    const g = ctx.createLinearGradient(x, y, x + w, y + h);
-    g.addColorStop(0, U.shade(c, 0.12));
-    g.addColorStop(1, U.shade(c, -0.22));
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.clip();
-    ctx.globalAlpha *= 0.16;
-    ctx.drawImage(halftone(), x + w - h * 4, y, h * 4, h * 2);
-    ctx.restore();
-    ctx.save();
-    if (o.tilt) {
-      ctx.translate(cx, cy);
-      ctx.rotate(o.tilt);
-      ctx.translate(-cx, -cy);
-    }
-    D.text(ctx, str, cx, cy + 2, { size, align: 'center', color: o.textColor || '#ffffff', lw: size * 0.14, display: true });
-    ctx.restore();
-    return { x, y, w, h };
-  };
-
-  // kis címke (épületnév, tennivaló a városban), key: billentyű
-  D.tag = function (ctx, str, cx, cy, o) {
-    o = o || {};
-    const size = o.size || 16, c = col(o.color || '#ffffff');
-    const tw = D.measure(ctx, str, size), kw = o.key ? size * 1.7 : 0;
-    const w = tw + size * 1.5 + kw, h = size * 1.75, x = cx - w / 2, y = cy - h / 2;
-    ctx.save();
-    D.skew(ctx, x, y + 3, w, h, h * 0.24, 6);
-    ctx.fillStyle = 'rgba(8,3,28,0.45)';
-    ctx.fill();
-    D.skew(ctx, x, y, w, h, h * 0.24, 6);
-    ctx.fillStyle = 'rgba(22,14,64,0.94)';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = c;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx - 6, y + h + 1);
-    ctx.lineTo(cx + 6, y + h + 1);
-    ctx.lineTo(cx, y + h + 8);
-    ctx.closePath();
-    ctx.fillStyle = c;
-    ctx.fill();
-    ctx.restore();
-    if (o.key) D.keycap(ctx, o.key, x + size * 1.25, cy, { size: size * 0.78, color: c });
-    D.text(ctx, str, cx + kw / 2, cy + 1, { size, align: 'center', color: '#ffffff', stroke: false });
-  };
-
-  // kerek jelvény (pl. „!”)
-  D.badge = function (ctx, cx, cy, str, o) {
-    o = o || {};
-    const r = o.r || 14, c = col(o.color || '#ff3d5a');
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy + 2.5, r + 2.5, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(8,3,28,0.45)';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(cx, cy, r + 2.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    const g = ctx.createLinearGradient(0, cy - r, 0, cy + r);
-    g.addColorStop(0, U.shade(c, 0.25));
-    g.addColorStop(1, U.shade(c, -0.2));
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.restore();
-    if (str) D.text(ctx, str, cx, cy + 1, { size: o.size || r * 1.45, align: 'center', stroke: false, display: true });
   };
 
   // szóbuborék
@@ -237,33 +76,54 @@
     ctx.fillRect(TT.L - 1, TT.TOP - 1, TT.VW + 2, TT.VH + 2);
   };
 
-  // menüképernyők közös háttere: mély színátmenet, forgó sugarak, úszó raszterpontok
-  D.backdrop = function (ctx, c1, c2, o) {
-    o = o || {};
-    const g = ctx.createLinearGradient(TT.L, TT.TOP, TT.R, TT.BOT);
-    g.addColorStop(0, c1);
-    g.addColorStop(1, c2);
-    D.fill(ctx, g);
+  // minijáték-indító: cím, szabályok, visszaszámlálás. t: eltelt idő, step: egy szám hossza
+  D.introCard = function (ctx, title, lines, t, step, go) {
+    D.fill(ctx, 'rgba(8,3,28,0.5)');
+    const k = U.ease.outBack(U.clamp(t / 0.35, 0, 1));
     ctx.save();
-    ctx.translate(o.cx != null ? o.cx : TT.W * 0.5, o.cy != null ? o.cy : TT.H * 0.42);
-    ctx.rotate(TT.time * 0.04);
-    ctx.fillStyle = 'rgba(255,255,255,0.045)';
-    const R = Math.hypot(TT.VW, TT.VH);
-    for (let i = 0; i < 12; i++) {
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos((i / 12) * 6.2832) * R, Math.sin((i / 12) * 6.2832) * R);
-      ctx.lineTo(Math.cos(((i + 0.5) / 12) * 6.2832) * R, Math.sin(((i + 0.5) / 12) * 6.2832) * R);
-      ctx.fill();
-    }
+    ctx.translate(TT.W / 2, 150);
+    ctx.scale(k, k);
+    D.banner(ctx, title, 0, 0, { size: 60, color: '#ff5a2a', tilt: -0.03 });
     ctx.restore();
+    lines.forEach((l, i) => D.text(ctx, l, TT.W / 2, 238 + i * 34, { size: i ? 18 : 22, align: 'center', color: i ? '#dcd2ff' : '#ffffff', maxWidth: TT.VW - 40, alpha: U.clamp((t - 0.2 - i * 0.1) / 0.2, 0, 1) }));
+    if (!step) return;
+    const n = 3 - Math.floor(t / step), f = (t % step) / step;
     ctx.save();
-    ctx.globalAlpha = 0.1;
-    const w = TT.VW * 0.7;
-    ctx.drawImage(halftone(), TT.R - w, TT.BOT - w * 0.5, w, w * 0.5);
-    ctx.translate(TT.L + w, TT.TOP + w * 0.5);
-    ctx.rotate(Math.PI);
-    ctx.drawImage(halftone(), 0, 0, w, w * 0.5);
+    ctx.translate(TT.W / 2, 378);
+    const z = n > 0 ? 1.5 - U.ease.outCubic(Math.min(1, f * 2.4)) * 0.5 : 1.15;
+    ctx.scale(z, z);
+    D.text(ctx, n > 0 ? String(n) : go, 0, 0, { size: n > 0 ? 92 : 74, align: 'center', color: n > 0 ? '#ffffff' : '#ffd23f', lw: 14, display: true });
+    ctx.restore();
+  };
+
+  // eredménykártya: { title, main, mainColor, coins, notes: [[szöveg, szín]] }
+  D.resultCard = function (ctx, o, t) {
+    const k = U.ease.outBack(U.clamp(t / 0.4, 0, 1)), w = 560, h = o.h || 330, x = TT.W / 2 - w / 2, y = o.y || 96;
+    D.fill(ctx, `rgba(8,3,28,${0.6 * Math.min(1, t * 4)})`);
+    ctx.save();
+    ctx.translate(TT.W / 2, y + h / 2);
+    ctx.scale(k, k);
+    ctx.translate(-TT.W / 2, -y - h / 2);
+    D.panel(ctx, x, y, w, h, { fill: '#2b1f70', lw: 4 });
+    D.banner(ctx, o.title, TT.W / 2, y + 12, { size: 44, color: o.color || '#ff5a2a', tilt: -0.02 });
+    let yy = y + 84;
+    if (o.grade) {
+      const g = 1 + (1 - U.ease.outCubic(U.clamp((t - 0.3) / 0.3, 0, 1))) * 1.4;
+      ctx.save();
+      ctx.translate(TT.W / 2, yy + 24);
+      ctx.scale(g, g);
+      D.text(ctx, o.grade[0], 0, 0, { size: 96, align: 'center', color: o.grade[1], lw: 14, display: true });
+      ctx.restore();
+      yy += 96;
+    }
+    D.text(ctx, o.main, TT.W / 2, yy, { size: 31, align: 'center', color: o.mainColor || '#ffffff', display: true, maxWidth: w - 40 });
+    if (o.coins != null) {
+      const n = Math.round(o.coins * U.ease.outCubic(U.clamp((t - 0.35) / 0.7, 0, 1))), str = '+' + n + ' érme', tw = D.measure(ctx, str, 30);
+      D.coin(ctx, TT.W / 2 - tw / 2 - 12, yy + 48, 17);
+      D.text(ctx, str, TT.W / 2 + 14, yy + 49, { size: 30, align: 'center', color: '#ffd23f', display: true });
+      yy += 48;
+    }
+    (o.notes || []).filter((n) => n && n[0]).forEach((n, i) => D.text(ctx, n[0], TT.W / 2, yy + 42 + i * 25, { size: 16, align: 'center', color: n[1] || '#d8ccff', stroke: false, maxWidth: w - 40 }));
     ctx.restore();
   };
 
@@ -323,45 +183,6 @@
     }
     ctx.restore();
     return out;
-  };
-
-  D.bar = function (ctx, x, y, w, h, frac, o) {
-    o = o || {};
-    frac = U.clamp(frac, 0, 1);
-    const k = Math.min(h * 0.5, 9), r = Math.min(3, h * 0.25);
-    ctx.save();
-    D.skew(ctx, x, y, w, h, k, r);
-    ctx.fillStyle = o.bg && o.bg !== '#140b30' ? o.bg : 'rgba(10,5,34,0.82)';
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    const part = (f, style) => {
-      const fw = (w + k) * f;
-      ctx.beginPath();
-      ctx.moveTo(x - 1, y);
-      ctx.lineTo(x + fw, y);
-      ctx.lineTo(x + fw - k, y + h);
-      ctx.lineTo(x - 1, y + h);
-      ctx.closePath();
-      ctx.fillStyle = style;
-      ctx.fill();
-    };
-    if (o.ghost != null && o.ghost > frac) part(U.clamp(o.ghost, 0, 1), o.ghostColor || '#ffffff');
-    if (frac > 0) {
-      const c = col(o.color || '#4cd964');
-      const g = ctx.createLinearGradient(0, y, 0, y + h);
-      g.addColorStop(0, U.shade(c, 0.45));
-      g.addColorStop(0.42, U.shade(c, 0.1));
-      g.addColorStop(0.44, c);
-      g.addColorStop(1, U.shade(c, -0.22));
-      part(frac, g);
-    }
-    ctx.restore();
-    D.skew(ctx, x, y, w, h, k, r);
-    ctx.lineWidth = Math.min(2.5, h * 0.16 + 0.8);
-    ctx.strokeStyle = o.stroke && o.stroke !== INK ? o.stroke : 'rgba(255,255,255,0.88)';
-    ctx.stroke();
-    ctx.restore();
   };
 
   D.star = function (ctx, x, y, r1, r2, n, rot) {
@@ -484,136 +305,6 @@
       ctx.stroke();
     }
     ctx.restore();
-  };
-
-  // Gomb: ferde, vastag peremű lap raszterpontokkal; kijelölve fehér keret és végigfutó csillanás
-  D.button = function (ctx, x, y, w, h, label, o) {
-    o = o || {};
-    const base = o.disabled ? '#4d4670' : col(o.color || '#ff6b35');
-    const k = Math.min(h * 0.22, w * 0.12, 13);
-    const r = Math.min(8, h * 0.2);
-    const lip = Math.max(3, Math.round(Math.min(h, 70) * 0.09));
-    const press = o.pressed ? lip : 0;
-    const top = y + press;
-    ctx.save();
-    D.skew(ctx, x - 1, y + lip + 4, w + 2, h, k, r);
-    ctx.fillStyle = 'rgba(8,3,28,0.4)';
-    ctx.fill();
-    if (o.glow || o.focus) {
-      ctx.shadowColor = o.glowColor || (o.focus ? '#ffffff' : base);
-      ctx.shadowBlur = 16 + Math.sin(TT.time * 6) * 5;
-    }
-    D.skew(ctx, x - 1.5, y + lip, w + 3, h + 1, k, r);
-    ctx.fillStyle = U.shade(base, -0.55);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    D.skew(ctx, x, top, w, h, k, r);
-    const g = ctx.createLinearGradient(0, top, w * 0.1, top + h);
-    g.addColorStop(0, U.shade(base, o.focus ? 0.38 : 0.22));
-    g.addColorStop(0.5, U.shade(base, o.focus ? 0.12 : 0));
-    g.addColorStop(1, U.shade(base, -0.14));
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    if (!o.disabled) {
-      ctx.globalAlpha *= 0.2;
-      ctx.drawImage(halftone(), x + w - h * 3, top, h * 3, h * 1.5);
-      ctx.globalAlpha /= 0.2;
-      ctx.beginPath();
-      ctx.moveTo(x, top);
-      ctx.lineTo(x + w, top);
-      ctx.lineTo(x + w - 4, top + h * 0.3);
-      ctx.lineTo(x, top + h * 0.44);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(255,255,255,0.16)';
-      ctx.fill();
-      if (o.focus || o.glow) {
-        const t = ((TT.time * 0.6) % 1.7) - 0.3;
-        const sx = x + t * (w + 60);
-        ctx.beginPath();
-        ctx.moveTo(sx, top - 2);
-        ctx.lineTo(sx + 24, top - 2);
-        ctx.lineTo(sx + 2, top + h + 2);
-        ctx.lineTo(sx - 22, top + h + 2);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(255,255,255,0.35)';
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-    D.skew(ctx, x + 1.2, top + 1.2, w - 2.4, h - 2.4, k * 0.96, r - 1);
-    ctx.lineWidth = o.focus ? 3.5 : 2;
-    ctx.strokeStyle = o.focus ? '#ffffff' : o.disabled ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.72)';
-    ctx.stroke();
-    ctx.restore();
-    // o.sub: kisebb magyarázó sor a felirat alatt (pl. mit csinál egy kellék)
-    if (label) {
-      const size = Math.min(o.size || 24, h * 0.5) || Math.min(24, h * 0.45);
-      D.text(ctx, label, x + w / 2 + (o.icon ? 10 : 0), top + (o.sub ? h * 0.34 : h / 2) + 1, {
-        size, align: 'center', color: o.disabled ? '#a9a2cc' : o.textColor || '#fff', maxWidth: w - (w < 80 ? 6 : k + 12), lw: Math.max(2.5, size * 0.15), display: size >= 17,
-      });
-    }
-    if (o.sub) {
-      D.text(ctx, o.sub, x + w / 2, top + h * 0.74, {
-        size: 13, align: 'center', color: o.disabled ? '#a9a2cc' : '#fff', maxWidth: w - 20, stroke: false, alpha: 0.92,
-      });
-    }
-  };
-
-  // Kerek gomb (érintéses vezérlők)
-  D.roundButton = function (ctx, cx, cy, r, label, o) {
-    o = o || {};
-    const base = col(o.color || '#ff6b35');
-    const lip = Math.max(3, Math.round(r * 0.1));
-    const y = cy + (o.pressed ? lip : 0);
-    ctx.save();
-    if (o.alpha != null) ctx.globalAlpha *= o.alpha;
-    ctx.beginPath();
-    ctx.arc(cx, cy + lip + 3, r + 1, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(8,3,28,0.4)';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(cx, cy + lip, r + 1, 0, Math.PI * 2);
-    ctx.fillStyle = U.shade(base, -0.55);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(cx, y, r, 0, Math.PI * 2);
-    const g = ctx.createRadialGradient(cx - r * 0.3, y - r * 0.5, r * 0.1, cx, y, r * 1.1);
-    g.addColorStop(0, U.shade(base, 0.45));
-    g.addColorStop(0.5, U.shade(base, 0.05));
-    g.addColorStop(1, U.shade(base, -0.22));
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.lineWidth = Math.max(2, r * 0.07);
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx, y, r * 0.8, Math.PI * 1.12, Math.PI * 1.68);
-    ctx.lineWidth = Math.max(2, r * 0.09);
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-    ctx.stroke();
-    if (label) D.text(ctx, label, cx, y + 2, { size: o.size || r * 0.78, align: 'center', display: true });
-    ctx.restore();
-  };
-
-  // Billentyű jelvény (pl. [Q])
-  D.keycap = function (ctx, label, x, y, o) {
-    o = o || {};
-    const size = o.size || 14;
-    const w = Math.max(size * 1.6, D.measure(ctx, label, size) + 10);
-    const h = size * 1.6;
-    ctx.save();
-    D.rr(ctx, x - w / 2, y - h / 2 + 2, w, h, 5);
-    ctx.fillStyle = 'rgba(8,3,28,0.7)';
-    ctx.fill();
-    D.rr(ctx, x - w / 2, y - h / 2, w, h, 5);
-    ctx.fillStyle = o.color || '#ffffff';
-    ctx.fill();
-    ctx.restore();
-    D.text(ctx, label, x, y + 1, { size, align: 'center', color: '#1b1140', stroke: false });
-    return w;
   };
 
   // Háttér "napsugár"

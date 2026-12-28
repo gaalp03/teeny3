@@ -509,6 +509,123 @@
       return A;
     },
 
+    // Tükörvilág: Raven elméje. Fényes, tükröződő padló az űrben, mögötte a törött, hatalmas tükör
+    mind() {
+      const A = base({ fog: '#1a0a3a', fogN: 22, fogF: 90, sky: '#c8b0ff', gnd: '#3a1a70', hemi: 1.15, key: '#f4ecff', keyI: 2.2, rim: '#b45aff', rimI: 3.0, post: { bloom: 0.85, thr: 0.8 } });
+      const sky = K.sky(), u = sky.userData.u;
+      u.top.value.set('#050112');
+      u.mid.value.set('#2a0d5c');
+      u.low.value.set('#8a2a9a');
+      u.cloudCol.value.set('#4a1a80');
+      u.cloud.value = 0.9;
+      u.night.value = 1;
+      u.sunDir.value.set(0.55, 0.42, -1);
+      u.sunCol.value.set('#ff4a6a');
+      A.scene.add(sky);
+      A.ticks.push((dt, t) => {
+        u.t.value = t * 3;
+        sky.position.copy(A.camera.position);
+      });
+      const rnd0 = U.rng(12), cr = [];
+      for (let i = 0; i < 22; i++) {
+        let a = (i / 22) * 6.283 + rnd0() * 0.2, r = 40;
+        const pts = [[0, 0]];
+        while (r < 520) {
+          pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+          a += (rnd0() - 0.5) * 0.34;
+          r += 60 + rnd0() * 60;
+        }
+        cr.push(pts);
+      }
+      const cracks = (g, w, c) => {
+        g.lineWidth = w;
+        g.strokeStyle = c;
+        for (const p of cr) {
+          g.beginPath();
+          p.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1]));
+          g.stroke();
+        }
+      };
+      floor(A, 8.8, (g, R) => {
+        const q = g.createRadialGradient(0, 0, 10, 0, 0, R);
+        q.addColorStop(0, '#7a58c8');
+        q.addColorStop(1, '#2c1768');
+        g.fillStyle = q;
+        g.fillRect(-R, -R, R * 2, R * 2);
+        const rnd = U.rng(5);
+        for (let i = 0; i < 90; i++) {
+          g.fillStyle = ['rgba(190,160,255,0.16)', 'rgba(20,8,60,0.22)'][i % 2];
+          g.save();
+          g.translate((rnd() - 0.5) * R * 2, (rnd() - 0.5) * R * 2);
+          poly(g, 3 + (i % 3), 30 + rnd() * 80, rnd() * 6);
+          g.fill();
+          g.restore();
+        }
+      }, (g, R) => {
+        cracks(g, 6, '#5a1fb0');
+        cracks(g, 2, '#e0b0ff');
+        ring(g, R * 0.965, 12, '#9a4aff');
+      }, { glow: 1.4, rough: 0.12, metal: 0.35 });
+      A.mesh((g) => {
+        g.cyl(0, -3.4, 0, 2.4, 8.8, 3.4, '#2a1758', { seg: 22, cap: false, dark: 0.7 });
+        // tükörkeret
+        for (let i = 0; i < 26; i++) {
+          const a = (i / 26) * 6.2832;
+          g.push(Math.cos(a) * 3.5, 4.1 + Math.sin(a) * 4.4, -8.4, 0, 1, 0, a);
+          g.box(0, -0.6, 0, 0.62, 1.2, 0.7, i % 2 ? '#c89a3a' : '#a87a28', { b: 0.12 });
+          g.pop();
+        }
+        g.mat(1.8, 0, 0);
+        g.ball(0, 8.9, -8.2, 0.55, '#ff3b5a', { seg: 14 });
+        g.mat(0, 0, 0);
+        for (const s of [-1, 1]) g.cyl(s * 3.5, 0, -8.4, 0.5, 0.9, 1.5, '#a87a28', { seg: 8 });
+        // lebegő sziklák, világító kristályokkal
+        const rnd = U.rng(31);
+        for (let i = 0; i < 20; i++) {
+          const a = Math.PI + (i / 19) * Math.PI, r = 14 + rnd() * 14, x = Math.cos(a) * r * 1.2, z = Math.sin(a) * r, y = -4 + rnd() * 9, k = 0.8 + rnd() * 1.4;
+          g.cyl(x, y - k * 1.5, z, 0.1, k, k * 1.5, '#3a2070', { seg: 6, cap: false, dark: 0.6 });
+          g.cyl(x, y, z, k, k * 0.86, 0.35, '#54309a', { seg: 6 });
+          if (i % 2) {
+            g.mat(1.5, 0, 0);
+            g.cyl(x, y + 0.35, z, 0.24, 0.02, 1.1, i % 4 === 1 ? '#c07aff' : '#6ae0ff', { seg: 5, cap: false });
+            g.mat(0, 0, 0);
+          }
+        }
+      });
+      const glass = new T.Mesh(new T.CircleGeometry(1, 48).scale(3.3, 4.2, 1), new T.ShaderMaterial({
+        uniforms: { t: A.env.uTime },
+        vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `varying vec2 p; uniform float t;
+          float h2(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+          void main(){ vec2 q = p * 1.1; float a = atan(q.y, q.x), r = length(q), d = 9.0, id = 0.0;
+            for (int i = 0; i < 9; i++) { vec2 c = vec2(h2(vec2(float(i), 1.0)) - 0.5, h2(vec2(float(i), 7.0)) - 0.5) * vec2(6.5, 8.5); float e = length(q - c); if (e < d) { d = e; id = float(i); } }
+            float sw = sin(a * 3.0 + r * 1.6 - t * 1.4 + id * 1.7) * 0.5 + 0.5;
+            vec3 c = mix(vec3(0.16, 0.03, 0.42), vec3(0.62, 0.22, 1.05), sw); c += vec3(0.5, 0.75, 1.0) * pow(sw, 7.0) * 0.8;
+            c *= 0.75 + 0.5 * h2(vec2(id, 3.0)); gl_FragColor = vec4(c, 1.0); }`,
+      }));
+      glass.position.set(0, 4.1, -8.5);
+      A.scene.add(glass);
+      // lassan forgó tükörszilánkok
+      const sm = new T.InstancedMesh(new T.TetrahedronGeometry(0.34).scale(0.7, 1.5, 0.16), new T.MeshStandardMaterial({ color: '#d8c8ff', roughness: 0.06, metalness: 0.75, emissive: '#4a2a90', emissiveIntensity: 0.5 }), 46);
+      const rnd = U.rng(77), sh = Array.from({ length: 46 }, () => ({ a: rnd() * 6.28, r: 5.5 + rnd() * 9, y: 0.5 + rnd() * 8, s: 0.5 + rnd() * 1.2, w: 0.3 + rnd() }));
+      const o3 = new T.Object3D();
+      sm.frustumCulled = false;
+      A.scene.add(sm);
+      A.ticks.push((dt, t) => {
+        sh.forEach((q, i) => {
+          const a = q.a + t * 0.03;
+          o3.position.set(Math.cos(a) * q.r * 1.25, q.y + Math.sin(t * q.w + i) * 0.3, Math.min(-1.5, Math.sin(a) * q.r) - 2);
+          o3.rotation.set(t * q.w * 0.5 + i, t * q.w * 0.4, i);
+          o3.scale.setScalar(q.s);
+          o3.updateMatrix();
+          sm.setMatrixAt(i, o3.matrix);
+        });
+        sm.instanceMatrix.needsUpdate = true;
+      });
+      A.ambient = { f: 'star4', colors: ['#c07aff', '#ffffff', '#6ae0ff'], n: 6, up: 0.4 };
+      return A;
+    },
+
     oa() {
       const A = base({ fog: '#062a1c', fogN: 20, fogF: 90, sky: '#a8ffd0', gnd: '#0f4a30', hemi: 1.25, key: '#f0fff4', keyI: 2.4, rim: '#3dff8a', rimI: 3.0, post: { bloom: 0.8 } });
       const sky = K.sky();
@@ -719,6 +836,10 @@
     return grp;
   }
 
+  G.arenaBase = base;
+  G.arenaFloor = floor;
+  G.arenaCone = cone;
+
   // egyszerre csak egy külön aréna marad a memóriában
   let cur = null, curKey = '';
   function arena(key) {
@@ -784,6 +905,20 @@
     });
   };
   G.arena = arena;
+  // a városi színpad visszaállítása sétához
+  G.leaveCity = function (C) {
+    if (!C) return;
+    if (C.beachSet) C.beachSet.visible = false;
+    if (C.roofSet) C.roofSet.visible = false;
+    C.day = null;
+    C.env.uHole.value.w = 0;
+    C.sun.target.position.y = 0;
+    C.scene.fog.near = 30;
+    C.scene.fog.far = 120;
+    C.camera.clearViewOffset();
+    C.camera.near = 0.5;
+    C.camera.updateProjectionMatrix();
+  };
   G.CITY_ARENA = CITY;
 
   // ======================= LÖVEDÉKEK =======================
@@ -1753,8 +1888,8 @@
       this.A.scene.remove(this.root);
       this.A.vfx.clear();
       this.A.vfx.update(0.001, this.A.camera);
-      if (this.A.city && this.A.city.beachSet) this.A.city.beachSet.visible = false;
-      if (this.A.city && this.A.city.roofSet) this.A.city.roofSet.visible = false;
+      this.A.camera.near = 0.5;
+      G.leaveCity(this.A.city);
       this.A.camera.near = 0.5;
       const C = this.A.city;
       if (C) {

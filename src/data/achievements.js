@@ -170,18 +170,17 @@
     TT.ui.push({
       update() {
         const I = TT.input;
-        if (I.hit('back') || I.hit('ok') || I.tapIn(x + w - 54, y + 10, 44, 44)) {
+        if (I.hit('back') || I.hit('ok') || I.tapIn(x + w - 74, y, 74, 70)) {
           TT.audio.sfx('back');
           this.close();
         }
       },
       draw(ctx) {
         ctx.save();
-        ctx.fillStyle = 'rgba(10,5,25,0.6)';
-        ctx.fillRect(0, 0, TT.W, TT.H);
-        D.panel(ctx, x, y, w, h, { fill: '#2b1e5c', r: 18, lw: 4 });
-        D.text(ctx, 'Profil: ' + (s.playerName || 'Titán'), x + 24, y + 34, { size: 28, color: '#ffd23f' });
-        D.button(ctx, x + w - 54, y + 10, 44, 44, '×', { color: '#e84545', size: 26 });
+        D.fill(ctx, 'rgba(8,3,28,0.62)');
+        D.panel(ctx, x, y, w, h, { fill: '#2b1f70', r: 18, lw: 4 });
+        D.text(ctx, 'Profil: ' + (s.playerName || 'Titán'), x + 24, y + 34, { size: 30, color: '#ffd23f', display: true });
+        D.button(ctx, x + w - 66, y + 8, 54, 54, '×', { color: '#e8354d', size: 32 });
         // legerősebb figura
         D.panel(ctx, x + 20, y + 66, 200, h - 90, { fill: '#3a2a7a', r: 14, lw: 2.5, shadow: false });
         D.text(ctx, 'Legerősebb figurád', x + 120, y + 88, { size: 15, align: 'center', color: '#c8b8f0', lw: 3 });
@@ -225,7 +224,7 @@
         const I = TT.input;
         const rows = Math.ceil(list.length / 2);
         const max = Math.max(0, rows * (ch + 10) - (h - 110));
-        if (I.hit('back') || I.hit('ok') || I.tapIn(x + w - 54, y + 10, 44, 44)) {
+        if (I.hit('back') || I.hit('ok') || I.tapIn(x + w - 74, y, 74, 70)) {
           TT.audio.sfx('back');
           this.close();
           return;
@@ -243,11 +242,10 @@
       },
       draw(ctx) {
         ctx.save();
-        ctx.fillStyle = 'rgba(10,5,25,0.6)';
-        ctx.fillRect(0, 0, TT.W, TT.H);
-        D.panel(ctx, x, y, w, h, { fill: '#2b1e5c', r: 18, lw: 4 });
-        D.text(ctx, `Teljesítmények  ${done}/${list.length}`, x + 24, y + 34, { size: 28, color: '#ffd23f' });
-        D.button(ctx, x + w - 54, y + 10, 44, 44, '×', { color: '#e84545', size: 26 });
+        D.fill(ctx, 'rgba(8,3,28,0.62)');
+        D.panel(ctx, x, y, w, h, { fill: '#2b1f70', r: 18, lw: 4 });
+        D.text(ctx, `Teljesítmények  ${done}/${list.length}`, x + 24, y + 34, { size: 30, color: '#ffd23f', display: true });
+        D.button(ctx, x + w - 66, y + 8, 54, 54, '×', { color: '#e8354d', size: 32 });
         ctx.beginPath();
         ctx.rect(x + 10, y + 64, w - 20, h - 76);
         ctx.clip();

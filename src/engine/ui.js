@@ -75,6 +75,21 @@
           clicked = b;
         }
       }
+      // ujjal gyakran a gomb mellé esik a koppintás: a legközelebbi, legfeljebb 14 képpontra lévő gomb kapja meg
+      if (!clicked && inp.lastDevice === 'touch') {
+        for (const tp of inp.taps) {
+          let bd = 14;
+          this.items.forEach((b, i) => {
+            if (b.skip || b.hidden) return;
+            const d = Math.hypot(Math.max(b.x - tp.x, 0, tp.x - b.x - b.w), Math.max(b.y - tp.y, 0, tp.y - b.y - b.h));
+            if (d < bd) {
+              bd = d;
+              this.focus = i;
+              clicked = b;
+            }
+          });
+        }
+      }
       if (clicked) {
         if (clicked.disabled) {
           TT.audio.sfx('error');
@@ -105,6 +120,42 @@
   // ---------- Átfedések ----------
   ui.overlayActive = () => stack.length > 0;
   ui.top = () => stack[stack.length - 1];
+
+  // 3D színpad kötése egy jelenethez: make() építi fel az első képkockánál, sync() minden képkockában fut,
+  // kilépéskor magától lebomlik. Hiba esetén a jelenet a rajzolt változattal megy tovább.
+  TT.use3d = function (scene, make, sync) {
+    const ex = scene.exit;
+    scene.stage3d = function () {
+      const G = TT.g3;
+      if (!G || !G.arena || !G.enabled() || this.no3) return null;
+      if (!this.s3) {
+        try {
+          this.s3 = make.call(this, G);
+        } catch (e) {
+          console.error(e);
+          this.no3 = true;
+        }
+        if (!this.s3) return null;
+      }
+      if (sync) sync.call(this, this.s3, G);
+      return this.s3.stage;
+    };
+    scene.exit = function () {
+      if (ex) ex.call(this);
+      if (this.s3) this.s3.dispose();
+      this.s3 = null;
+    };
+    return scene;
+  };
+
+  // egy átfedés saját 3D színpadot adhat (figura-felfedés): ilyenkor a jelenet nem rajzol
+  ui.stage3d = function () {
+    for (let i = stack.length - 1; i >= 0; i--) if (stack[i].stage3d) {
+      const st = stack[i].stage3d();
+      if (st) return st;
+    }
+    return null;
+  };
 
   ui.updateOverlays = function (dt) {
     for (const t of toasts) t.t += dt;
@@ -185,50 +236,77 @@
         const line = this.lines[Math.min(this.i, this.lines.length - 1)];
         const sp = speaker(line.who);
         const a = U.ease.outCubic(this.anim);
-        const x = 40, w = TT.W - 80, h = 138;
-        const y = TT.H - h - 18 + (1 - a) * 40;
+        // széles, ferde sáv alul, balra a beszélő kilógó, nagy figurája
+        const w = Math.min(TT.VW - 28, 1060), h = 126;
+        const x = TT.W / 2 - w / 2, y = TT.BOT - h - 14 + (1 - a) * 70;
+        const talking = this.chars < line.text.length;
         ctx.save();
         ctx.globalAlpha = a;
-        D.panel(ctx, x, y, w, h, { fill: '#fdf6e3', stroke: '#120a2c', lw: 4, inner: 'rgba(0,0,0,0.08)' });
-        let tx = x + 24;
-        if (sp && sp.look) {
-          // portré
+        const sh = ctx.createLinearGradient(0, TT.BOT - 260, 0, TT.BOT);
+        sh.addColorStop(0, 'rgba(8,3,28,0)');
+        sh.addColorStop(1, 'rgba(8,3,28,0.72)');
+        ctx.fillStyle = sh;
+        ctx.fillRect(TT.L, TT.BOT - 260, TT.VW, 260);
+        const fig = sp && sp.id && TT.FIG[sp.id];
+        const col = fig ? TT.TYPES[fig.type].color : '#6c5ce7';
+        const has = sp && sp.look;
+        D.slab(ctx, x, y, w, h, { fill: '#fff8e8', lip: 8, line: 5, r: 16 });
+        if (has) {
+          // színes mező a beszélő mögött
           ctx.save();
-          D.rr(ctx, x + 14, y + 14, 110, 110, 14);
-          ctx.fillStyle = '#ffd23f';
+          D.rr(ctx, x + 9, y + 9, 176, h - 18, 10);
+          ctx.fillStyle = col;
           ctx.fill();
           ctx.clip();
-          D.sunburst(ctx, x + 69, y + 69, 120, 10, '#ffd23f', '#ffe27a', TT.time * 0.3);
-          const talking = this.chars < line.text.length;
+          ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          for (let i = 0; i < 5; i++) {
+            ctx.beginPath();
+            ctx.moveTo(x + 97, y + h * 0.5);
+            ctx.arc(x + 97, y + h * 0.5, 190, i * 1.257 + TT.time * 0.2, i * 1.257 + 0.62 + TT.time * 0.2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+        let tx = x + 40;
+        if (has) {
+          // mellkép, a sáv fölé nyúlva
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(x - 40, y - 150, 240, 150 + h - 2);
+          ctx.clip();
+          const pop = 1 - U.clamp((this.anim - 0.2) / 0.8, 0, 1);
+          const bob = talking ? Math.abs(Math.sin(TT.time * 9)) * 4 : 0, px = x + 98 - pop * 60;
           if (sp.id && TT.FIG[sp.id] && TT.model3d && TT.settings.fig3d !== false && TT.model3d.has(sp.id)) {
             // TT2-es 3D figura közelije (egyszer rajzolódik), beszéd közben enyhén billeg
-            const bob = talking ? Math.abs(Math.sin(TT.time * 9)) * 3 : 0;
-            TT.art.drawFigure(ctx, TT.FIG[sp.id], x + 69, y + PORTRAIT3D.y - bob, PORTRAIT3D.s, {
+            TT.art.drawFigure(ctx, TT.FIG[sp.id], px, y + PORTRAIT3D.y - 2 - bob, PORTRAIT3D.s * 1.38, {
               pedestal: false, pose: 'idle', yaw3d: 0.2, anim3d: { name: 'idle', t: 0 }, lean: talking ? Math.sin(TT.time * 6) * 0.03 : 0,
             });
-          } else TT.art.drawFigure(ctx, { look: sp.look }, x + 69, y + 190, 1.55, { pedestal: false, t: TT.time, talk: talking });
+          } else TT.art.drawFigure(ctx, { look: sp.look }, px, y + 196 - bob, 2.05, { pedestal: false, t: TT.time, talk: talking });
           ctx.restore();
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = '#120a2c';
-          D.rr(ctx, x + 14, y + 14, 110, 110, 14);
-          ctx.stroke();
-          tx = x + 140;
+          tx = x + 206;
         }
         if (sp && sp.name) {
-          const nw = D.measure(ctx, sp.name, 20) + 30;
-          D.panel(ctx, tx - 6, y - 16, nw, 32, { fill: '#ff6b35', r: 10, lw: 3 });
-          D.text(ctx, sp.name, tx - 6 + nw / 2, y, { size: 20, align: 'center' });
+          const nw = D.measure(ctx, sp.name, 23) + 44;
+          D.slab(ctx, tx - 14, y - 22, nw, 32, { fill: D.PAL.red, lip: 4, line: 4, r: 8 });
+          D.text(ctx, sp.name, tx - 14 + nw / 2, y - 4.5, { size: 23, align: 'center', stroke: false, display: true });
         }
         const shown = line.text.slice(0, Math.floor(this.chars));
-        const lns = D.wrap(ctx, shown, x + w - tx - 24, 22);
-        lns.slice(0, 4).forEach((l, i) => D.text(ctx, l, tx, y + 34 + i * 26, { size: 22, color: '#1b1140', stroke: false }));
-        if (this.chars >= line.text.length) {
-          const bob = Math.sin(TT.time * 8) * 3;
-          ctx.fillStyle = '#ff6b35';
+        const lns = D.wrap(ctx, line.text, x + w - tx - 62, 22);
+        // a sorokra bontás a teljes szövegből készül: írás közben nem ugrál a szó a következő sorba
+        let left = shown.length;
+        const y0 = y + (sp && sp.name ? 40 : 34) + (lns.length < 3 ? 10 : 0);
+        lns.slice(0, 4).forEach((l, i) => {
+          if (left <= 0) return;
+          D.text(ctx, l.slice(0, left), tx, y0 + i * 26, { size: 22, color: D.INK, stroke: false });
+          left -= l.length + 1;
+        });
+        if (!talking) {
+          const bob = Math.sin(TT.time * 8) * 3, ax = x + w - 42, ay = y + h - 26 + bob;
+          ctx.fillStyle = D.PAL.red;
           ctx.beginPath();
-          ctx.moveTo(x + w - 34, y + h - 26 + bob);
-          ctx.lineTo(x + w - 18, y + h - 26 + bob);
-          ctx.lineTo(x + w - 26, y + h - 16 + bob);
+          ctx.moveTo(ax - 10, ay - 6);
+          ctx.lineTo(ax + 10, ay - 6);
+          ctx.lineTo(ax, ay + 7);
           ctx.closePath();
           ctx.fill();
         }
@@ -253,7 +331,7 @@
     const grid = cols > 1 ? opts.filter((op) => op.value !== null) : opts;
     const rows = Math.ceil(grid.length / cols) + (cols > 1 && grid.length < opts.length ? 1 : 0);
     const h = headH + rows * (bh + gap) + 14;
-    const x = (TT.W - w) / 2, y = Math.max(12, (TT.H - h) / 2);
+    const x = (TT.W - w) / 2, y = Math.max(cfg.title ? 24 : 12, (TT.H - h) / 2);
     const cw = (w - 48 - gap * (cols - 1)) / cols;
     const place = (op) => {
       const k = grid.indexOf(op);
@@ -262,7 +340,7 @@
     };
     const items = opts.map((op, i) => ({
       id: 'o' + i, ...place(op), h: bh,
-      label: op.label, color: op.color || (op.value === null ? '#6c5ce7' : '#ff6b35'), disabled: op.disabled, value: op.value,
+      label: op.label, color: op.color || (op.value === null || cfg.options.length > 4 ? '#6c5ce7' : '#ff6b35'), disabled: op.disabled, value: op.value,
       size: cfg.size || 22, onDisabled: op.onDisabled, desc: op.desc,
     }));
     menu.set(items);
@@ -285,13 +363,12 @@
       draw(ctx) {
         const a = U.ease.outBack(Math.min(1, this.anim));
         ctx.save();
-        ctx.fillStyle = `rgba(10,5,25,${0.55 * Math.min(1, this.anim)})`;
-        ctx.fillRect(0, 0, TT.W, TT.H);
+        D.fill(ctx, `rgba(8,3,28,${0.62 * Math.min(1, this.anim)})`);
         ctx.translate(TT.W / 2, y + h / 2);
         ctx.scale(0.8 + 0.2 * a, 0.8 + 0.2 * a);
         ctx.translate(-TT.W / 2, -(y + h / 2));
-        D.panel(ctx, x, y, w, h, { fill: cfg.fill || '#3a2a7a', lw: 4 });
-        if (cfg.title) D.text(ctx, cfg.title, TT.W / 2, y + 32, { size: 30, align: 'center', color: '#ffd23f' });
+        D.panel(ctx, x, y, w, h, { fill: cfg.fill || '#2b1f70', lw: 4 });
+        if (cfg.title) D.banner(ctx, cfg.title, TT.W / 2, y + 14, { size: 31, color: '#ff5a2a' });
         textLines.forEach((l, i) => D.text(ctx, l, TT.W / 2, y + (cfg.title ? 66 : 28) + i * 26, { size: 20, align: 'center', color: '#e8e2ff', stroke: false }));
         menu.draw(ctx);
         ctx.restore();
@@ -320,6 +397,32 @@
     TT.audio.sfx(fig.rarity === 'legendary' || fig.rarity === 'epic' ? 'legend' : 'reveal');
     const o = {
       kind: 'reveal', t: 0, anim: 0,
+      // a 3D bemutató fölötti feliratok: egymás után csapódnak be
+      draw3d(ctx) {
+        const t = this.t, isNew = !(info && info.isNew === false);
+        const inn = (t0) => U.ease.outBack(U.clamp((t - t0) / 0.28, 0, 1));
+        const put = (k, x, y, fn) => {
+          if (k <= 0) return;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.scale(k, k);
+          fn();
+          ctx.restore();
+        };
+        const M = TT.W / 2;
+        put(inn(0.15), M, TT.TOP + 52, () => D.banner(ctx, isNew ? 'ÚJ FIGURA!' : 'MÁR MEGVAN!', 0, 0, { size: 42, color: isNew ? '#1fbf55' : '#6c5ce7', tilt: -0.02 }));
+        const sh = ctx.createLinearGradient(0, TT.BOT - 190, 0, TT.BOT);
+        sh.addColorStop(0, 'rgba(8,3,28,0)');
+        sh.addColorStop(1, 'rgba(8,3,28,0.8)');
+        ctx.fillStyle = sh;
+        ctx.fillRect(TT.L, TT.BOT - 190, TT.VW, 190);
+        put(inn(0.7), M, TT.BOT - 118, () => D.text(ctx, fig.name, 0, 0, { size: 50, align: 'center', display: true, lw: 9, maxWidth: TT.VW - 60 }));
+        put(inn(0.85), M, TT.BOT - 78, () => D.rarityStars(ctx, fig.rarity, 0, 0, 26, 'center'));
+        put(inn(0.95), M, TT.BOT - 50, () => D.text(ctx, R.name + '  ·  ' + TT.TYPES[fig.type].name, 0, 0, { size: 20, align: 'center', color: R.color }));
+        if (!isNew) put(inn(1.05), M, TT.BOT - 170, () => D.tag(ctx, '+' + info.xp + ' XP' + (info.lvlUps ? '  ·  SZINTLÉPÉS!' : '') + (info.starUp ? `  ·  ★ ${info.stars}. csillag!` : ''), 0, 0, { size: 18, color: info.starUp ? '#ffe066' : '#d8ccff' }));
+        if (t > 0.9) D.text(ctx, 'Koppints a folytatáshoz', M, TT.BOT - 20, { size: 16, align: 'center', color: '#e8e0ff', alpha: 0.6 + Math.sin(TT.time * 4) * 0.3 });
+        TT.fx.draw(ctx, 1);
+      },
       update(dt) {
         if (this.t < 0.55 && this.t + dt >= 0.55) TT.audio.announce(id);
         this.t += dt;
@@ -327,16 +430,48 @@
           close(this);
           if (cb) cb();
         }
-        if (Math.random() < 0.3) {
+        if (!this.on3d && Math.random() < 0.3) {
           TT.fx.spawn(TT.W / 2 + U.rand(-160, 160), 260 + U.rand(-140, 120), { vy: -60, color: R.color, shape: 'star', size: 6, life: 0.8, layer: 1 });
         }
       },
+      stage3d() {
+        const G = TT.g3;
+        if (!G || !G.showcase || !G.enabled()) return null;
+        const S = G.showcase(), big = fig.rarity === 'legendary' || fig.rarity === 'epic', t = this.t;
+        this.on3d = true;
+        const k = U.clamp(t / 0.75, 0, 1);
+        S.set({
+          id, paint: TT.paintOf ? TT.paintOf(id) : null, color: R.color, dark: U.shade(R.color, -0.86), rays: big ? 16 : 11, px: 158, maxH: 246, cx: TT.W / 2, cy: 350,
+          yaw: (1 - U.ease.outCubic(k)) * 9 + Math.sin(t * 0.7) * 0.16, scale: U.ease.outBack(k), y: Math.sin(Math.min(1, t / 0.6) * Math.PI) * 0.9,
+          zoom: 1 + (1 - U.ease.outCubic(U.clamp(t / 1.3, 0, 1))) * 0.7, flash: Math.max(0, 0.9 - t * 2.2), dust: big ? 22 : 10,
+          anim: t > 0.75 && (t < 3.6 || (t * 0.22) % 1 > 0.62) ? { name: 'cheer' } : { name: 'idle' },
+        });
+        if (!this.b1) {
+          this.b1 = true;
+          G.flash(1);
+          G.punch(1.4);
+          S.vfx.pillar(0, 0, 0, R.color, 1.3, 9, { life: 1.0, a: 0.4 });
+          S.vfx.wave(0, 0.05, 0, '#ffffff', 5, { life: 0.8 });
+          S.vfx.emit({ x: 0, y: 0.9, z: 0.4, n: 40, f: 'star4', colors: [R.color, '#ffffff', '#ffd23f'], speed: 6.5, life: 1.1, size: 0.5, drag: 1.7 });
+        }
+        if (!this.b2 && t > 0.62) {
+          this.b2 = true;
+          TT.shake(6, 0.2);
+          S.vfx.wave(0, 0.05, 0, R.color, 3.4, { life: 0.6 });
+          S.vfx.emit({ x: 0, y: 0.1, z: 0, n: 14, f: 'smoke', add: false, color: '#ffffff', speed: 2.2, flat: true, up: 0.3, life: 0.6, size: 0.3, size1: 1, a: 0.45, drag: 3 });
+          if (big) S.vfx.emit({ x: 0, y: 3.2, z: 0, r: 2.2, n: 46, f: 'square', add: false, colors: ['#ffd23f', '#ff4f81', '#3fa7ff', '#7bd65b', '#c06bff', '#ffffff'], up: -0.6, speed: 0.8, grav: 1, life: 3.2, size: 0.1, size1: 0.1, spin: 9, hold: 0.85, delay: 0.8 });
+        }
+        return S.stage;
+      },
       draw(ctx) {
+        if (this.on3d) {
+          this.draw3d(ctx);
+          return;
+        }
         const k = U.clamp(this.t / 0.6, 0, 1);
         ctx.save();
         // sötét háttér, rajta a ritkaság színű, a szélek felé elhalványuló fénysugarak (nincs éles körlap)
-        ctx.fillStyle = `rgba(8,4,20,${0.92 * Math.min(1, this.t * 4)})`;
-        ctx.fillRect(0, 0, TT.W, TT.H);
+        D.fill(ctx, `rgba(8,4,20,${0.92 * Math.min(1, this.t * 4)})`);
         ctx.globalAlpha = Math.min(1, this.t * 3);
         const big = fig.rarity === 'legendary' || fig.rarity === 'epic';
         ctx.save();
@@ -348,8 +483,7 @@
         g.addColorStop(0.18, U.shade(R.color, 0.2) + '66');
         g.addColorStop(0.45, 'rgba(8,4,20,0.25)');
         g.addColorStop(1, 'rgba(8,4,20,0.97)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, TT.W, TT.H);
+        D.fill(ctx, g);
         // fényudvar a talapzat alatt
         ctx.save();
         ctx.globalAlpha *= 0.55 + Math.sin(TT.time * 3) * 0.1;
@@ -376,8 +510,7 @@
         if (this.t < 0.3) {
           ctx.save();
           ctx.globalAlpha = (1 - this.t / 0.3) * 0.85;
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, TT.W, TT.H);
+          D.fill(ctx, '#ffffff');
           ctx.restore();
         }
         TT.fx.draw(ctx, 1);
@@ -398,7 +531,7 @@
     // ha egyik sem fér el, csak a legutóbbi látszik kicsiben a képernyő alján
     const top = stack[stack.length - 1];
     // egy jelenet lejjebb kérheti az üzeneteket (pl. a harc eredménye a „GYŐZELEM!” szalag alá)
-    let list = toasts, y0 = (TT.scene && TT.scene.toastY) || 62, dir = 1, size = 20, th = 38;
+    let list = toasts, y0 = TT.TOP + ((TT.scene && TT.scene.toastY) || 62), dir = 1, size = 20, th = 38;
     // a méret nélküli egyedi panelek (profil, teljesítmények, küldetések…) szinte az egész képernyőt kitöltik
     const box = top && (top.box || (top.kind !== 'dialog' ? { y: 12, h: TT.H - 40 } : null));
     if (box && box.y < 62 + toasts.length * 46) {
@@ -421,8 +554,9 @@
       const y = y0 + dir * i * 46 - (1 - U.ease.outBack(inA)) * 30;
       ctx.save();
       ctx.globalAlpha = a;
-      D.panel(ctx, (TT.W - w) / 2, y, w, th, { fill: '#1b1140', r: th / 2, stroke: t.color, lw: 3 });
-      D.text(ctx, t.text, TT.W / 2, y + th / 2 + 1, { size, align: 'center', color: t.color });
+      const tx = (TT.W - w) / 2 - 10, tw = w + 20;
+      D.card(ctx, tx, y, tw, th - 4, { fill: '#fff8e8', side: D.pal(t.color), lip: 4 });
+      D.text(ctx, t.text, TT.W / 2 + 7, y + th / 2 - 1, { size, align: 'center', color: D.INK, stroke: false });
       ctx.restore();
     });
   };
@@ -480,9 +614,8 @@
       },
       draw(ctx) {
         ctx.save();
-        ctx.fillStyle = 'rgba(13,8,32,0.94)';
-        ctx.fillRect(0, 0, TT.W, TT.H);
-        D.text(ctx, 'Ki kit kontráz?', TT.W / 2, 38, { size: 30, align: 'center', color: '#ffd23f' });
+        D.backdrop(ctx, '#2a1c78', '#0f0930');
+        D.banner(ctx, 'KI KIT KONTRÁZ?', TT.W / 2, 34, { size: 32, color: '#ff5a2a' });
         D.text(ctx, 'A nyíl attól indul, aki erős, és arra mutat, aki ellen erős.', TT.W / 2, 70, { size: 15, align: 'center', color: '#c8b8f0', stroke: false });
         const A = o.a, B = o.b;
         // típusok
@@ -514,7 +647,7 @@
         // a mostani párosítás
         if (A && B) {
           const m1 = TT.matchMult(A, B), m2 = TT.matchMult(B, A);
-          D.panel(ctx, 110, 400, 740, 74, { fill: '#2b1e5c', r: 14, lw: 3 });
+          D.panel(ctx, 110, 400, 740, 74, { fill: '#33268a', r: 14, lw: 3 });
           D.text(ctx, `${A.short} → ${B.short}:  ${pct(m1)} sebzés`, 480, 424, { size: 19, align: 'center', color: m1 > 1.001 ? '#7bff6b' : m1 < 0.999 ? '#ff8a80' : '#ffffff' });
           D.text(ctx, `${B.short} → ${A.short}:  ${pct(m2)} sebzés`, 480, 454, { size: 19, align: 'center', color: m2 > 1.001 ? '#ff8a80' : m2 < 0.999 ? '#7bff6b' : '#ffffff' });
         } else {
@@ -534,10 +667,10 @@
     const back = document.createElement('div');
     back.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(13,8,32,0.88);display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;touch-action:auto;-webkit-user-select:text;user-select:text;font-family:"TT3 Display",system-ui,sans-serif';
     const card = document.createElement('div');
-    card.style.cssText = 'width:min(640px,100%);max-height:100%;display:flex;flex-direction:column;gap:8px;background:#2b1e5c;border:4px solid #1d1433;border-radius:16px;padding:12px;box-sizing:border-box;color:#fff;overflow:hidden';
+    card.style.cssText = 'width:min(640px,100%);max-height:100%;display:flex;flex-direction:column;gap:8px;background:linear-gradient(160deg,#35278c,#1b1248);border:2px solid rgba(255,255,255,0.35);border-radius:14px;padding:12px;box-sizing:border-box;color:#fff;overflow:hidden';
     const title = document.createElement('div');
     title.textContent = o.title || '';
-    title.style.cssText = 'font-size:22px;color:#ffd23f;text-align:center;flex:none';
+    title.style.cssText = 'font-size:26px;color:#ffd23f;text-align:center;flex:none';
     const bar = document.createElement('div');
     bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;justify-content:center;flex:none';
     const hint = document.createElement('div');

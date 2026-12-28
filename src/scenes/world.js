@@ -98,11 +98,11 @@
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
   const HELP = [
-    { who: 'robin', text: 'Városban: WASD vagy nyilak (telefonon húzd az ujjad bal oldalt), Shift = futás, E vagy az A gomb = beszéd, belépés.' },
-    { who: 'robin', text: 'Harcban a kártyák maguktól töltődnek. 1, 2, 3 (vagy koppintás) = támadás, R = szuper, Szóköz tartva = blokk, Q/E = csere.' },
+    { who: 'robin', text: 'Húzd az ujjad a képernyő bal oldalán a mozgáshoz. A nagy A gombbal beszélsz, belépsz és felveszel dolgokat.', keys: 'Mozgás: WASD vagy nyilak, Shift = futás, E = beszéd, belépés.' },
+    { who: 'robin', text: 'Harcban a kártyák maguktól töltődnek. Koppints egy kártyára: támadás. A SZUPER gomb, ha megtelt: óriási ütés. A BLOKK gombot tartsd nyomva.', keys: 'Harcban a kártyák maguktól töltődnek. 1, 2, 3 = támadás, R = szuper, Szóköz tartva = blokk, Q/E = csere.' },
     { who: 'raven', text: 'Amikor az ellenfél támad, kör zsugorodik a figurád körül. Ha zöld, amikor blokkolni kezdesz: tökéletes blokk, nulla sebzés.' },
     { who: 'cyborg', text: 'Típusok: Erő > Tech > Misztikus > Gyorsaság > Erő. Az erős típus 30%-kal többet sebez.' },
-    { who: 'cyborg', text: 'Harc közben koppints a felső névpanelre (vagy nyomd meg a C-t): megmutatja a figura típusát, passzív képességét, támadásait és állapotait.' },
+    { who: 'cyborg', text: 'Harc közben koppints a felső névpanelre: megmutatja a figura típusát, passzív képességét, támadásait és állapotait.' },
     { who: 'beastboy', text: 'Érmét harcokból, rejtett helyekről és kupákból kapsz. A Játékboltban dobozt vehetsz, a Toronyban és a Gyűjteményben csapatot rendezhetsz.' },
     { who: 'starfire', text: 'Minden nap 3 napi küldetést kapsz (bal felső sarok, vagy a Q gomb). Ha mindhármat teljesíted, bónusz jár!' },
   ];
@@ -1782,32 +1782,25 @@
       this.drawGoalArrow(ctx);
       const L = this.touchLayout();
       // érme
-      const cw = Math.max(118, D.measure(ctx, U.fmt(s.coins), 24) + 66);
-      D.skew(ctx, TT.L + 18, TT.TOP + 14, cw, 38, 10, 7);
-      ctx.fillStyle = 'rgba(18,10,52,0.86)';
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-      ctx.stroke();
-      D.coin(ctx, TT.L + 42, TT.TOP + 33, 13);
-      D.text(ctx, U.fmt(s.coins), TT.L + 62, TT.TOP + 34, { size: 24, color: '#ffe066' });
+      {
+        ctx.save();
+        ctx.font = TT.font(24, true);
+        const cw = ctx.measureText(U.fmt(s.coins)).width + 62;
+        ctx.restore();
+        TT.drawCoins(ctx, TT.L + 18 + cw, TT.TOP + 14);
+      }
       // napi küldetések
       const qs = TT.questSummary();
       if (qs) {
         const all = qs.done >= qs.total;
         const Lq = L.quest;
-        D.skew(ctx, Lq.x, Lq.y, Lq.w, Lq.h, 8, 6);
-        ctx.fillStyle = all ? 'rgba(12,110,62,0.9)' : 'rgba(18,10,52,0.86)';
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = all ? '#7bff9b' : 'rgba(255,255,255,0.35)';
-        ctx.stroke();
+        D.card(ctx, Lq.x, Lq.y, Lq.w, Lq.h - 3, { fill: all ? D.PAL.green : D.PAL.cream, r: 9, lip: 4 });
         for (let i = 0; i < qs.total; i++) {
           D.star(ctx, Lq.x + 20 + i * 19, Lq.y + 15.5, 8, 3.6, 5);
-          ctx.fillStyle = i < qs.done ? '#ffd23f' : 'rgba(255,255,255,0.25)';
+          ctx.fillStyle = i < qs.done ? '#f5402c' : 'rgba(21,12,51,0.22)';
           ctx.fill();
         }
-        D.text(ctx, 'Napi', Lq.x + 20 + qs.total * 19, Lq.y + 16, { size: 15, color: '#ffffff', stroke: false });
+        D.text(ctx, 'Napi', Lq.x + 20 + qs.total * 19, Lq.y + 15.5, { size: 16, color: D.INK, stroke: false, display: true });
         if (!TT.input.isTouch()) D.keycap(ctx, 'Q', Lq.x + Lq.w - 18, Lq.y + 15, { size: 10 });
       }
       // cél: „küldetés” szalag
@@ -1816,67 +1809,35 @@
       const lines = D.wrap(ctx, obj, maxW, 17);
       const ow = Math.max(...lines.map((l) => D.measure(ctx, l, 17))) + 74, oh = 17 + lines.length * 21;
       const ox = TT.W / 2 - ow / 2, oy = TT.TOP + 14;
-      D.skew(ctx, ox, oy, ow, oh, 10, 7);
-      ctx.fillStyle = 'rgba(18,10,52,0.82)';
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = 'rgba(255,255,255,0.3)';
-      ctx.stroke();
-      D.badge(ctx, ox + 25, oy + oh / 2, '', { color: '#ffb000', r: 11 });
-      D.star(ctx, ox + 25, oy + oh / 2, 7.5, 3.4, 5);
+      D.card(ctx, ox, oy, ow, oh - 2, { fill: D.PAL.cream, r: 10, lip: 5 });
+      D.badge(ctx, ox + 24, oy + oh / 2 - 1, '', { color: 'red', r: 11 });
+      D.star(ctx, ox + 24, oy + oh / 2 - 1, 7.5, 3.4, 5);
       ctx.fillStyle = '#ffffff';
       ctx.fill();
-      lines.forEach((l, i) => D.text(ctx, l, ox + 46, oy + 19 + i * 21, { size: 17, color: '#ffffff', stroke: false }));
+      lines.forEach((l, i) => D.text(ctx, l, ox + 46, oy + 18 + i * 21, { size: 17, color: D.INK, stroke: false }));
       // gombok
-      D.button(ctx, L.menu.x, L.menu.y, L.menu.w, L.menu.h, '', { color: '#6c5ce7' });
+      D.button(ctx, L.menu.x, L.menu.y, L.menu.w, L.menu.h, '', { color: 'cream' });
       for (let i = 0; i < 3; i++) {
-        D.rr(ctx, L.menu.x + 18 - i * 1.5, L.menu.y + 13 + i * 8.5, 24, 4.6, 2.3);
-        ctx.fillStyle = '#fff';
+        D.rr(ctx, L.menu.x + L.menu.w / 2 - 13, L.menu.y + L.menu.h * 0.27 + i * 8.5 - 2, 26, 5, 2.4);
+        ctx.fillStyle = D.INK;
         ctx.fill();
       }
       if (TT.wheelReady && TT.wheelReady() && s.flags.tutorial) D.badge(ctx, L.menu.x + L.menu.w - 2, L.menu.y + 3 + Math.sin(TT.time * 5) * 2, '!', { r: 9 });
-      D.button(ctx, L.map.x, L.map.y, L.map.w, L.map.h, '', { color: '#3fa7ff' });
-      ctx.save();
-      ctx.translate(L.map.x + 2, L.map.y + 1);
-      for (let i = 0; i < 3; i++) {
-        ctx.beginPath();
-        const x0 = 13 + i * 10, u = i % 2;
-        ctx.moveTo(x0, 14 - u * 4);
-        ctx.lineTo(x0 + 9, 10 + u * 4);
-        ctx.lineTo(x0 + 9, 31 + u * 4);
-        ctx.lineTo(x0, 35 - u * 4);
-        ctx.closePath();
-        ctx.fillStyle = i === 1 ? '#cfeaff' : '#ffffff';
-        ctx.fill();
-      }
-      D.badge(ctx, 29, 20, '', { r: 3.4 });
-      ctx.restore();
+      D.button(ctx, L.map.x, L.map.y, L.map.w, L.map.h, '', { color: 'blue', icon: 'map' });
       if (!TT.input.isTouch()) {
         D.keycap(ctx, 'Esc', L.menu.x + L.menu.w / 2, L.menu.y + L.menu.h + 15, { size: 10 });
         D.keycap(ctx, 'M', L.map.x + L.map.w / 2, L.map.y + L.map.h + 15, { size: 10 });
       }
       // csapat kis ikonjai
       s.team.forEach((id, i) => {
-        const x = TT.L + 18 + i * 56, y = TT.BOT - 72, R = TT.RARITY[TT.FIG[id].rarity];
+        const x = TT.L + 18 + i * 60, y = TT.BOT - 72, R = TT.RARITY[TT.FIG[id].rarity];
+        D.card(ctx, x, y, 50, 48, { fill: R.color, r: 9, lip: 4, line: 3 });
         ctx.save();
-        D.skew(ctx, x, y + 4, 54, 54, 9, 7);
-        ctx.fillStyle = 'rgba(8,3,28,0.4)';
-        ctx.fill();
-        D.skew(ctx, x, y, 54, 54, 9, 7);
-        const g = ctx.createLinearGradient(0, y, 0, y + 54);
-        g.addColorStop(0, U.shade(R.ring || R.color, 0.15));
-        g.addColorStop(1, U.shade(R.ring || R.color, -0.45));
-        ctx.fillStyle = g;
-        ctx.fill();
-        ctx.save();
+        D.rr(ctx, x, y - 14, 50, 62, 9);
         ctx.clip();
-        ctx.drawImage(TT.art.figureCanvas(id, 128, { pedestal: false }), x - 8, y - 3, 70, 70);
+        ctx.drawImage(TT.art.figureCanvas(id, 128, { pedestal: false }), x - 9, y - 9, 68, 68);
         ctx.restore();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
-        ctx.stroke();
-        ctx.restore();
-        D.text(ctx, String(s.owned[id] ? s.owned[id].lvl : 1), x + 45, y + 45, { size: 16, align: 'center', color: '#ffe066', display: true });
+        D.text(ctx, String(s.owned[id] ? s.owned[id].lvl : 1), x + 43, y + 43, { size: 17, align: 'center', color: '#ffe066', display: true });
       });
       // érintéses vezérlők
       if (TT.input.isTouch()) {

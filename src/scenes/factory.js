@@ -4,7 +4,7 @@
   const U = TT.U;
   const D = TT.D;
   const TS = 32, OY = 60;
-  const EXIT = { x: 416, y: 12, w: 88, h: 36 };
+  const exitBtn = () => ({ x: TT.L + 16, y: TT.TOP + 74, w: 104, h: 40 });
 
   // # fal · . padló · > < ^ v futószalag · B gomb · D ajtó · C láda · E lépcső · S kezdés
   // H vízszintes robot · V függőleges robot · X gyárvezető
@@ -204,7 +204,7 @@
       this.t += dt;
       const I = TT.input;
       const pl = this.pl;
-      if (I.hit('back') || I.tapIn(EXIT.x, EXIT.y, EXIT.w, EXIT.h)) {
+      if (I.hit('back') || (() => { const e = exitBtn(); return I.tapIn(e.x, e.y, e.w, e.h); })()) {
         TT.ui.confirm('Elhagyod a Menta Gyárat? (A haladásod megmarad.)', (ok) => ok && this.leave(), 'Kilépés', 'Maradok');
         return;
       }
@@ -220,7 +220,7 @@
         mx = I.stick.x;
         my = I.stick.y;
       }
-      for (const tp of I.taps) if (!this.joy && tp.y > OY) this.joy = { id: tp.id, ox: tp.x, oy: tp.y };
+      for (const tp of I.taps) if (!this.joy && tp.y > TT.TOP + 70) this.joy = { id: tp.id, ox: tp.x, oy: tp.y, x: tp.x, y: tp.y };
       if (this.joy) {
         const ptr = I.pointers.get(this.joy.id);
         if (!ptr) this.joy = null;
@@ -391,8 +391,11 @@
     },
 
     draw(ctx) {
-      ctx.fillStyle = '#16262a';
-      ctx.fillRect(0, 0, TT.W, TT.H);
+      if (this.s3) {
+        this.drawHud(ctx);
+        return;
+      }
+      D.fill(ctx, '#16262a');
       for (let y = 0; y < 15; y++) for (let x = 0; x < 30; x++) this.drawTile(ctx, this.grid[y][x], x, y);
       const items = [];
       for (const r of this.robots) {
@@ -412,32 +415,62 @@
       });
       items.sort((a, b) => a.y - b.y);
       for (const it of items) it.draw();
-      // HUD
-      ctx.fillStyle = '#0d1a1c';
-      ctx.fillRect(0, 0, TT.W, OY);
-      D.text(ctx, 'MENTA GYÁR — ' + FLOORS[this.fi].name, 20, 30, { size: 24, color: '#7fe0b5' });
-      D.panel(ctx, TT.W - 180, 10, 166, 40, { fill: '#2b1e5c', r: 12, lw: 2.5, shadow: false });
-      D.coin(ctx, TT.W - 158, 30, 12);
-      D.text(ctx, U.fmt(TT.save.coins), TT.W - 138, 31, { size: 20, color: '#ffd23f' });
-      D.text(ctx, this.doorsOpen() ? 'Ajtók: nyitva' : 'Ajtók: zárva (keresd a piros gombokat)', TT.W - 200, 31, { size: 15, align: 'right', color: this.doorsOpen() ? '#7bff6b' : '#ff8a80' });
-      D.button(ctx, EXIT.x, EXIT.y, EXIT.w, EXIT.h, 'Kilépés', { color: '#6c5ce7', size: 15 });
-      if (this.joy && this.joy.x != null) {
+      this.drawHud(ctx);
+    },
+
+    drawHud(ctx) {
+      const F = FLOORS[this.fi].name.split(' – ');
+      D.banner(ctx, 'MENTA GYÁR', TT.L + 118, TT.TOP + 36, { size: 27, color: '#12a886' });
+      D.tag(ctx, `${F[0]} · ${F[1]}`, TT.L + 330, TT.TOP + 36, { size: 17, color: '#6dffce' });
+      TT.drawCoins(ctx, TT.R - 18, TT.TOP + 16);
+      const open = this.doorsOpen();
+      D.tag(ctx, open ? 'Ajtók: nyitva' : 'Ajtók zárva — keresd a piros gombokat', TT.R - (open ? 90 : 165), TT.TOP + 82, { size: 15, color: open ? '#7bff6b' : '#ff8a80' });
+      const e = exitBtn();
+      D.button(ctx, e.x, e.y, e.w, e.h, 'Kilépés', { color: '#6c5ce7', size: 17 });
+      if (this.s3) for (const r of this.robots) {
+        if (this.st.beaten[r.key] || !(r.chase || r.boss)) continue;
+        const p = this.s3.project(r.x, r.y, r.boss ? 2.6 : 1.75), k = 1 + Math.abs(Math.sin(this.t * 8)) * 0.2;
         ctx.save();
-        ctx.globalAlpha = 0.3;
-        ctx.beginPath();
-        ctx.arc(this.joy.ox, this.joy.oy, 56, 0, Math.PI * 2);
-        ctx.fillStyle = '#fff';
-        ctx.fill();
-        ctx.globalAlpha = 0.6;
-        ctx.beginPath();
-        ctx.arc(this.joy.x, this.joy.y, 24, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.translate(p.x, p.y);
+        ctx.scale(k, k);
+        D.text(ctx, r.boss ? '★' : '!', 0, 0, { size: 34, align: 'center', color: r.boss ? '#ffd23f' : '#ff3b4a', lw: 7, display: !r.boss });
         ctx.restore();
       }
+      // kis térkép a jobb alsó sarokban
+      const k = 5, mw = 30 * k, mh = 15 * k, mx = TT.R - mw - 22, my = TT.BOT - mh - 18;
+      if (!this.map || this.mapF !== this.fi) {
+        this.mapF = this.fi;
+        this.map = TT.makeCanvas(mw * 2, mh * 2);
+        const g = this.map.getContext('2d');
+        for (let y = 0; y < 15; y++) for (let x = 0; x < 30; x++) {
+          const c = this.grid[y][x];
+          g.fillStyle = c === '#' ? 'rgba(80,190,170,0.75)' : c === 'D' ? '#7fe0b5' : c === 'E' ? '#ffd23f' : c === 'C' ? '#ff9a4a' : CONV[c] ? 'rgba(255,210,63,0.25)' : 'rgba(0,0,0,0)';
+          g.fillRect(x * k * 2, y * k * 2, k * 2, k * 2);
+        }
+      }
+      ctx.save();
+      ctx.globalAlpha = 0.9;
+      D.card(ctx, mx - 10, my - 8, mw + 20, mh + 14, { fill: '#123038', r: 10, lip: 4 });
+      ctx.drawImage(this.map, mx, my, mw, mh);
+      const dot = (x, y, c, r) => {
+        ctx.beginPath();
+        ctx.arc(mx + (x / TS) * k, my + (y / TS) * k, r, 0, 7);
+        ctx.fillStyle = c;
+        ctx.fill();
+      };
+      for (let y = 0; y < 15; y++) for (let x = 0; x < 30; x++) if (this.grid[y][x] === 'B') dot((x + 0.5) * TS, (y + 0.5) * TS, this.st.buttons[this.btnKey(x, y)] ? '#2ecc71' : '#ff3b4a', 3);
+      for (const r of this.robots) if (!this.st.beaten[r.key]) dot(r.x, r.y, '#ff8a80', r.boss ? 4 : 2.6);
+      dot(this.pl.x, this.pl.y, '#ffffff', 3.6 + Math.sin(this.t * 6) * 0.8);
+      ctx.restore();
+      if (this.joy) TT.drawJoy(ctx, this.joy);
       TT.fx.draw(ctx, 0);
       TT.fx.draw(ctx, 1);
     },
   };
+
+  TT.use3d(scene, function (G) {
+    return this.grid ? new G.Factory(this.grid, this) : null;
+  });
 
   TT.register('factory', scene);
 })(window.TT);

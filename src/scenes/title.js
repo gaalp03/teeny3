@@ -6,6 +6,17 @@
   const LINEUP = ['beastboy', 'raven', 'robin', 'starfire', 'cyborg'];
 
   const scene = {
+    // 3D: az öt Titán a torony tetején, mögöttük a város naplementében
+    stage3d() {
+      if (!TT.g3 || !TT.g3.Title || !TT.g3.enabled()) return null;
+      if (!this.s3) this.s3 = new TT.g3.Title();
+      return this.s3.stage;
+    },
+    exit() {
+      if (this.s3) this.s3.dispose();
+      this.s3 = null;
+    },
+
     enter() {
       this.t = 0;
       this.menu = new TT.ui.Menu();
@@ -16,18 +27,21 @@
 
     build() {
       const items = [];
-      const bw = 300, bx = TT.W / 2 - bw / 2;
-      let y = 300;
+      const g3 = TT.g3 && TT.g3.enabled();
+      // 3D-ben a menü balra kerül, a figurák jobbra
+      const bw = 300, bx = g3 ? TT.L + 34 : TT.W / 2 - bw / 2;
+      let y = this.hasSave ? 268 : 312;
       if (this.hasSave) {
-        items.push({ id: 'cont', x: bx, y, w: bw, h: 54, label: 'Folytatás', color: '#2ecc71', onClick: () => this.cont() });
-        y += 64;
+        items.push({ id: 'cont', x: bx, y, w: bw, h: 62, label: 'Folytatás', size: 30, color: '#1fbf55', glow: true, onClick: () => this.cont() });
+        y += 76;
       }
-      items.push({ id: 'new', x: bx, y, w: bw, h: 54, label: 'Új játék', color: '#ff6b35', onClick: () => this.newGame() });
-      y += 64;
-      items.push({ id: 'set', x: bx, y, w: 145, h: 46, label: 'Beállítások', size: 17, color: '#6c5ce7', onClick: () => TT.openSettings() });
-      items.push({ id: 'imp', x: bx + 155, y, w: 145, h: 46, label: 'Mentés betöltése', size: 15, color: '#6c5ce7', onClick: () => this.importSave() });
-      items.push({ id: 'news', x: TT.W - 206, y: 16, w: 190, h: 44, label: TT.newsPending() ? 'Frissítések (ÚJ!)' : 'Frissítések', size: 16, color: '#ff4fa3', glow: TT.newsPending(), onClick: () => TT.showNews(() => this.build()) });
+      items.push({ id: 'new', x: bx - (g3 ? 6 : 0), y, w: bw, h: this.hasSave ? 52 : 62, label: 'Új játék', size: this.hasSave ? 24 : 30, color: '#ff5a2a', glow: !this.hasSave, onClick: () => this.newGame() });
+      y += this.hasSave ? 66 : 76;
+      items.push({ id: 'set', x: bx - (g3 ? 11 : 0), y, w: 145, h: 44, label: 'Beállítások', size: 17, color: '#4a3bb0', onClick: () => TT.openSettings() });
+      items.push({ id: 'imp', x: bx - (g3 ? 11 : 0) + 155, y, w: 145, h: 44, label: 'Mentés betöltése', size: 15, color: '#4a3bb0', onClick: () => this.importSave() });
+      items.push({ id: 'news', x: TT.R - 210, y: TT.TOP + 16, w: 190, h: 44, label: TT.newsPending() ? 'Frissítések (ÚJ!)' : 'Frissítések', size: 17, color: '#e0349a', glow: TT.newsPending(), onClick: () => TT.showNews(() => this.build()) });
       this.menu.set(items);
+      this.vw = TT.VW;
     },
 
     cont() {
@@ -110,6 +124,7 @@
 
     update(dt) {
       this.t += dt;
+      if (this.vw !== TT.VW) this.build(); // elforgatás, ablakméretezés
       this.menu.update();
       // az első érintés után egy Titán bekiáltja a címet (amíg be nem töltődik a hang, újrapróbálja)
       if (!this.shout && TT.audio.unlocked && this.t < 8) {
@@ -117,14 +132,103 @@
       }
     },
 
+    // logó: két ferde sor és egy robbanó 3-as
+    logo(ctx, x, y, k) {
+      const t = this.t, inn = (t0) => U.ease.outBack(U.clamp((t - t0) / 0.4, 0, 1));
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(k, k);
+      ctx.rotate(-0.045);
+      const line = (str, yy, size, t0, dir, c1, c2) => {
+        const e = inn(t0);
+        if (e <= 0) return;
+        ctx.save();
+        ctx.translate(dir * (1 - e) * 420, yy);
+        ctx.font = TT.font(size, true);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        // vastag, mély árnyékkal kiemelt betűk
+        for (let i = 10; i > 0; i -= 2) {
+          ctx.lineWidth = 20;
+          ctx.strokeStyle = i > 8 ? 'rgba(8,3,28,0.5)' : '#1a0f4a';
+          ctx.strokeText(str, 0, i);
+        }
+        ctx.lineWidth = 20;
+        ctx.strokeStyle = '#1a0f4a';
+        ctx.strokeText(str, 0, 0);
+        ctx.lineWidth = 9;
+        ctx.strokeStyle = '#ffffff';
+        ctx.strokeText(str, 0, 0);
+        const g = ctx.createLinearGradient(0, -size * 0.42, 0, size * 0.42);
+        g.addColorStop(0, c1);
+        g.addColorStop(0.52, c2);
+        g.addColorStop(0.54, U.shade(c2, -0.14));
+        g.addColorStop(1, c2);
+        ctx.fillStyle = g;
+        ctx.fillText(str, 0, 0);
+        ctx.restore();
+      };
+      line('TEENY', -46, 92, 0.1, -1, '#9be8ff', '#2f9bff');
+      line('TITANS', 40, 104, 0.24, -1, '#fff2a0', '#ffb31f');
+      const e = inn(0.55);
+      if (e > 0) {
+        ctx.save();
+        ctx.translate(388, -36);
+        ctx.scale(e, e);
+        ctx.rotate(0.12 + Math.sin(TT.time * 2.2) * 0.04);
+        D.star(ctx, 3, 9, 88, 54, 10, 0.2);
+        ctx.fillStyle = 'rgba(8,3,28,0.55)';
+        ctx.fill();
+        D.star(ctx, 0, 0, 88, 54, 10, 0.2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        D.star(ctx, 0, 0, 76, 47, 10, 0.2);
+        const g = ctx.createRadialGradient(0, -10, 4, 0, 0, 76);
+        g.addColorStop(0, '#ff7a5a');
+        g.addColorStop(1, '#e0143c');
+        ctx.fillStyle = g;
+        ctx.fill();
+        D.text(ctx, '3', 0, 5, { size: 96, align: 'center', color: '#ffffff', lw: 14, display: true });
+        ctx.restore();
+      }
+      ctx.restore();
+    },
+
+    draw3d(ctx) {
+      const g = ctx.createLinearGradient(TT.L, 0, TT.L + TT.VW * 0.56, 0);
+      g.addColorStop(0, 'rgba(12,5,44,0.82)');
+      g.addColorStop(0.55, 'rgba(12,5,44,0.42)');
+      g.addColorStop(1, 'rgba(12,5,44,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(TT.L, TT.TOP, TT.VW * 0.56, TT.VH);
+      this.logo(ctx, TT.L + 42, 124, Math.min(0.92, TT.VW / 1180));
+      const a = U.clamp((this.t - 0.8) / 0.4, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = a;
+      D.text(ctx, 'A Világliga — rajongói kiadás', TT.L + 46, 218, { size: 19, color: '#ffd9ec' });
+      const ev = TT.activeEvent();
+      if (ev) D.banner(ctx, ev.name + ' esemény!', TT.R - 150, TT.BOT - 62, { size: 22, color: ev.color, tilt: -0.03 });
+      ctx.restore();
+      ctx.save();
+      ctx.translate(-(1 - U.ease.outCubic(U.clamp((this.t - 0.5) / 0.5, 0, 1))) * 380, 0);
+      this.menu.draw(ctx);
+      ctx.restore();
+      D.text(ctx, 'Nem hivatalos rajongói játék. A Teen Titans Go! a Warner Bros. / Cartoon Network védjegye.', TT.L + 34, TT.BOT - 16, { size: 12, color: '#d8ccff', lw: 2.5 });
+      if (TT.custom.count) D.text(ctx, `Saját textúrák betöltve: ${TT.custom.count}`, TT.R - 20, TT.BOT - 16, { size: 12, align: 'right', color: '#7bff6b', stroke: false });
+    },
+
     draw(ctx) {
+      if (this.s3) {
+        this.draw3d(ctx);
+        return;
+      }
       const t = TT.time;
       D.sunburst(ctx, TT.W / 2, 160, 900, 18, '#2b1e5c', '#33246e', t * 0.08);
       const g = ctx.createRadialGradient(TT.W / 2, 160, 50, TT.W / 2, 200, 640);
       g.addColorStop(0, 'rgba(255,107,53,0.25)');
       g.addColorStop(1, 'rgba(13,8,32,0.85)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, TT.W, TT.H);
+      D.fill(ctx, g);
 
       // figura sor
       LINEUP.forEach((id, i) => {

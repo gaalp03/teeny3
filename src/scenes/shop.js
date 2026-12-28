@@ -67,6 +67,18 @@
   const SERIES_BOX = { id: 'series', name: 'Sorozat-doboz', price: 1500, color: '#ff4fa3', req: 'east' };
 
   const scene = {
+    stage3d() {
+      if (!TT.g3 || !TT.g3.Shop || !TT.g3.enabled() || !this.menu) return null;
+      if (!this.s3) this.s3 = new TT.g3.Shop(this.menu.items.filter((b) => b.box).map((b) => ({ x: b.x + b.w / 2, color: b.box.color, locked: b.locked })));
+      if (this.opening && this.s3.op !== this.opening) this.s3.open(this.opening);
+      else if (!this.opening) this.s3.op = null;
+      return this.s3.stage;
+    },
+    exit() {
+      if (this.s3) this.s3.dispose();
+      this.s3 = null;
+    },
+
     enter(p) {
       this.p = p;
       this.t = 0;
@@ -98,7 +110,7 @@
           box: b, locked,
         };
       });
-      items.push({ id: 'back', x: 20, y: 470, w: 160, h: 52, label: 'Vissza', color: '#6c5ce7', sfx: 'back', onClick: () => TT.go('world', { pos: this.p.back, dir: 'down' }) });
+      items.push({ id: 'back', x: TT.L + 18, y: TT.BOT - 68, w: 150, h: 52, label: 'Vissza', color: '#6c5ce7', sfx: 'back', onClick: () => TT.go('world', { pos: this.p.back, dir: 'down' }) });
       const off = TT.dailyOffer();
       this.offer = off;
       items.push({
@@ -108,15 +120,16 @@
         onDisabled: () => TT.ui.toast(off.bought ? 'A mai ajánlatot már megvetted. Holnap új jön!' : 'Nincs elég érméd!', { color: '#ff8a80' }),
         onClick: () => this.buyOffer(off),
       });
-      items.push({ id: 'team', x: TT.W - 220, y: 470, w: 200, h: 52, label: 'Gyűjtemény', color: '#3fa7ff', onClick: () => TT.go('collection', { from: 'shop', back: this.p.back }) });
+      items.push({ id: 'team', x: TT.R - 206, y: TT.BOT - 68, w: 188, h: 52, label: 'Gyűjtemény', color: '#3fa7ff', onClick: () => TT.go('collection', { from: 'shop', back: this.p.back }) });
       const serLocked = !TT.cupDone(SERIES_BOX.req);
       items.push({
-        id: 'series', x: TT.W - 216, y: 60, w: 196, h: 42, size: 16, label: serLocked ? 'Sorozat-doboz (zárva)' : 'Sorozat-doboz',
+        id: 'series', x: TT.R - 232, y: TT.TOP + 64, w: 214, h: 42, size: 16, label: serLocked ? 'Sorozat-doboz (zárva)' : 'Sorozat-doboz',
         color: serLocked ? '#5a5470' : SERIES_BOX.color, disabled: serLocked,
         onDisabled: () => TT.ui.toast(`Előbb nyerd meg: ${TT.CUP[SERIES_BOX.req].name}`, { color: '#ff8a80' }),
         onClick: () => this.chooseSeries(),
       });
       this.menu.set(items);
+      this.vw = TT.VW;
     },
 
     // Sorozat-doboz: a kiválasztott sorozatból garantáltan olyan figura, ami még hiányzik
@@ -196,9 +209,9 @@
         if ((op.taps >= 3 || op.t > 4) && !op.done) {
           op.done = true;
           op.burstT = 0;
-          TT.fx.burst(TT.W / 2, 300, 40, { colors: ['#ffffff', op.box.color, '#ffd23f'], shape: 'star', speed: 520, size: 10, life: 0.9, layer: 1 });
-          TT.fx.ring(TT.W / 2, 290, { color: '#ffffff', size: 20, size2: 300, life: 0.5, lw: 10, layer: 1 });
-          TT.shake(10, 0.3);
+          if (!this.s3) TT.fx.burst(TT.W / 2, 300, 40, { colors: ['#ffffff', op.box.color, '#ffd23f'], shape: 'star', speed: 520, size: 10, life: 0.9, layer: 1 });
+          if (!this.s3) TT.fx.ring(TT.W / 2, 290, { color: '#ffffff', size: 20, size2: 300, life: 0.5, lw: 10, layer: 1 });
+          TT.shake(12, 0.35);
           // a doboz kipattan: egy Titán bekiabál, ahogy a TT2-ben a figura kirepül
           TT.audio.voiceFrom(U.shuffle(TT.save.team.slice()), 'open', 0.9);
           setTimeout(() => {
@@ -220,122 +233,132 @@
     },
 
     draw(ctx) {
-      // bolt belső
-      const g = ctx.createLinearGradient(0, 0, 0, TT.H);
-      g.addColorStop(0, '#7ad3ff');
-      g.addColorStop(1, '#bfe8ff');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, TT.W, TT.H);
-      // polcok
+      if (this.vw !== TT.VW && !this.opening) this.build();
+      if (!this.s3) this.draw2d(ctx);
+      if (!this.opening) this.drawShelf(ctx);
+      else this.drawOpening(ctx);
+      TT.fx.draw(ctx, 0);
+      TT.fx.draw(ctx, 1);
+    },
+
+    // rajzolt háttér (ha nincs 3D)
+    draw2d(ctx) {
+      D.backdrop(ctx, '#7a2f8a', '#e0559a');
       for (let r = 0; r < 2; r++) {
-        ctx.fillStyle = '#b0763a';
-        ctx.fillRect(0, 118 + r * 90, TT.W, 10);
-        for (let i = 0; i < 14; i++) {
-          const col = ['#3fa7ff', '#c06bff', '#ffc93c', '#ff6b8a', '#7bd65b'][(i + r * 3) % 5];
+        ctx.fillStyle = '#ffe2c4';
+        ctx.fillRect(TT.L, 118 + r * 90, TT.VW, 10);
+        for (let i = -3; i < 18; i++) {
+          const col = ['#3fa7ff', '#c06bff', '#ffc93c', '#ff6b8a', '#7bd65b'][(i + 5 + r * 3) % 5];
           ctx.save();
           ctx.globalAlpha = 0.85;
           drawBox(ctx, 40 + i * 68 + r * 20, 118 + r * 90, 0.62, col);
           ctx.restore();
         }
       }
-      ctx.fillStyle = '#e8d9b5';
-      ctx.fillRect(0, 300, TT.W, TT.H - 300);
-      ctx.fillStyle = 'rgba(120,90,50,0.15)';
-      for (let i = 0; i < 12; i++) ctx.fillRect(i * 80, 300, 2, TT.H);
-      // fejléc
-      D.panel(ctx, TT.W / 2 - 200, 8, 400, 48, { fill: '#ffd23f', r: 14, lw: 3 });
-      D.text(ctx, 'TEENY JÁTÉKBOLT', TT.W / 2, 33, { size: 30, align: 'center', color: '#fff', strokeColor: '#c0392b' });
-      D.panel(ctx, TT.W - 182, 12, 166, 40, { fill: '#2b1e5c', r: 12, lw: 2.5 });
-      D.coin(ctx, TT.W - 160, 32, 12);
-      D.text(ctx, U.fmt(TT.save.coins), TT.W - 140, 33, { size: 22, color: '#ffd23f' });
-      D.text(ctx, 'Figurák: ' + Object.keys(TT.save.owned).length + ' / ' + TT.FIG_LIST.length, 24, 33, { size: 20, color: '#fff' });
+    },
 
-      if (!this.opening) {
-        // dobozok
-        this.menu.items.forEach((it) => {
-          if (!it.box) return;
-          const b = it.box;
-          const cx = it.x + it.w / 2;
-          D.panel(ctx, it.x, 134, it.w, 310, { fill: it.locked ? '#4a4460' : '#fdf6e3', r: 16, lw: 3 });
-          const bob = Math.sin(TT.time * 2 + it.x) * 4;
+    drawShelf(ctx) {
+      const sg = ctx.createLinearGradient(0, TT.TOP, 0, TT.TOP + 100);
+      sg.addColorStop(0, 'rgba(20,6,48,0.6)');
+      sg.addColorStop(1, 'rgba(20,6,48,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(TT.L, TT.TOP, TT.VW, 100);
+      if (!this.s3) D.banner(ctx, 'TEENY JÁTÉKBOLT', TT.W / 2, TT.TOP + 34, { size: 32, color: '#ff5a2a' });
+      TT.drawCoins(ctx, TT.R - 18, TT.TOP + 12);
+      D.tag(ctx, 'Figurák: ' + Object.keys(TT.save.owned).length + ' / ' + TT.FIG_LIST.length, TT.L + 106, TT.TOP + 32, { size: 17 });
+      // dobozok: a 3D doboz fent, alatta a leírás
+      this.menu.items.forEach((it) => {
+        if (!it.box) return;
+        const b = it.box, cx = it.x + it.w / 2, y = 262, h = 186;
+        D.card(ctx, it.x - 8, y, it.w + 16, h, { fill: '#2b1f5c', band: it.locked ? '#8d86a6' : b.color, bandH: 40, r: 14 });
+        if (!this.s3) drawBox(ctx, cx - 6, 246 + Math.sin(TT.time * 2 + it.x) * 4, 1.05, b.color);
+        if (it.locked) {
           ctx.save();
-          if (it.locked) ctx.globalAlpha = 0.45;
-          drawBox(ctx, cx - 6, 242 + bob, 1.05, b.color);
+          ctx.lineWidth = 7;
+          ctx.strokeStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(cx, 176, 17, Math.PI, 0);
+          ctx.lineTo(cx + 17, 186);
+          ctx.moveTo(cx - 17, 176);
+          ctx.lineTo(cx - 17, 186);
+          ctx.stroke();
+          D.rr(ctx, cx - 25, 184, 50, 38, 8);
+          ctx.fillStyle = '#ffd23f';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#1b1140';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx, 200, 5, 0, 7);
+          ctx.fillStyle = '#1b1140';
+          ctx.fill();
+          ctx.fillRect(cx - 2, 200, 4, 12);
           ctx.restore();
-          if (it.locked) {
-            // lakat
-            ctx.save();
-            ctx.lineWidth = 5;
-            ctx.strokeStyle = '#1d1433';
-            ctx.beginPath();
-            ctx.arc(cx, 186, 13, Math.PI, 0);
-            ctx.stroke();
-            D.rr(ctx, cx - 18, 186, 36, 28, 5);
-            ctx.fillStyle = '#ffd23f';
-            ctx.fill();
-            ctx.lineWidth = 3;
-            ctx.stroke();
-            ctx.restore();
-          }
-          D.text(ctx, b.name, cx, 268, { size: 22, align: 'center', color: it.locked ? '#c8c0e8' : '#1b1140', stroke: false });
-          const lines = D.wrap(ctx, b.desc, it.w - 24, 14);
-          lines.forEach((l, i) => D.text(ctx, l, cx, 292 + i * 17, { size: 14, align: 'center', color: it.locked ? '#a89cd8' : '#4a3a7a', stroke: false }));
-          // esélyek
-          const odds = Object.entries(b.odds);
-          const tot = odds.reduce((a, [, w]) => a + w, 0);
-          let ox = it.x + 16;
-          const bw = it.w - 32;
-          odds.forEach(([r, w]) => {
-            const ww = (bw * w) / tot;
-            ctx.fillStyle = TT.RARITY[r].color;
-            ctx.fillRect(ox, 336, ww, 10);
-            if (ww > 34) D.text(ctx, Math.round((w / tot) * 100) + '%', ox + ww / 2, 356, { size: 12, align: 'center', color: TT.RARITY[r].color, lw: 3 });
-            ox += ww;
-          });
-          ctx.strokeStyle = '#1d1433';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(it.x + 16, 336, bw, 10);
-        });
-        // napi ajánlat
-        const off = this.offer;
-        if (off) {
-          const f = TT.FIG[off.id];
-          D.panel(ctx, 196, 456, 528, 66, { fill: '#2b1e5c', r: 14, lw: 3, stroke: TT.RARITY[f.rarity].color });
-          ctx.save();
-          D.rr(ctx, 204, 460, 58, 58, 10);
-          ctx.clip();
-          ctx.fillStyle = U.shade(TT.RARITY[f.rarity].ring, -0.4);
-          ctx.fillRect(204, 460, 58, 58);
-          ctx.drawImage(TT.art.figureCanvas(off.id, 96), 199, 458, 68, 68);
-          ctx.restore();
-          D.text(ctx, 'NAPI AJÁNLAT', 274, 474, { size: 14, color: '#ffd23f', lw: 3 });
-          D.text(ctx, f.name, 274, 497, { size: 20, maxWidth: 210 });
-          D.rarityStars(ctx, f.rarity, 280, 513, 10);
-          if (TT.save.owned[off.id]) D.text(ctx, 'megvan: +csillag', 340, 513, { size: 11, color: '#c8b8f0', lw: 2.5 });
         }
-        this.menu.draw(ctx);
-      } else {
-        const op = this.opening;
-        ctx.fillStyle = 'rgba(10,5,25,0.6)';
-        ctx.fillRect(0, 0, TT.W, TT.H);
-        D.sunburst(ctx, TT.W / 2, 290, 0, 0, 'rgba(0,0,0,0)', 'rgba(0,0,0,0)');
+        D.text(ctx, b.name, cx, y + 21, { size: 25, align: 'center', color: D.INK, stroke: false, display: true });
+        const lines = D.wrap(ctx, b.desc, it.w - 24, 13.5);
+        lines.slice(0, 2).forEach((l, i) => D.text(ctx, l, cx, y + 56 + i * 17, { size: 13.5, align: 'center', color: '#e4dcff', stroke: false }));
+        // esélyek
+        const odds = Object.entries(b.odds);
+        const tot = odds.reduce((a, [, w]) => a + w, 0);
+        const bw = it.w - 32;
+        let ox = it.x + 16;
+        ctx.save();
+        D.rr(ctx, it.x + 13, y + 83, bw + 6, 17, 7);
+        ctx.fillStyle = D.INK;
+        ctx.fill();
+        D.rr(ctx, it.x + 16, y + 86, bw, 11, 5);
+        ctx.clip();
+        odds.forEach(([r, w]) => {
+          const ww = (bw * w) / tot;
+          ctx.fillStyle = TT.RARITY[r].color;
+          ctx.fillRect(ox - 2, y + 86, ww + 4, 11);
+          ox += ww;
+        });
+        ctx.restore();
+        ox = it.x + 16;
+        odds.forEach(([r, w]) => {
+          const ww = (bw * w) / tot;
+          if (ww > 30) D.text(ctx, Math.round((w / tot) * 100) + '%', ox + ww / 2, y + 106, { size: 12, align: 'center', color: TT.RARITY[r].color, lw: 3 });
+          ox += ww;
+        });
+      });
+      // napi ajánlat
+      const off = this.offer;
+      if (off) {
+        const f = TT.FIG[off.id];
+        const x = 196, y = 458, w = 528, h = 62;
+        D.card(ctx, x, y, w, h - 4, { fill: '#2b1f5c', side: TT.RARITY[f.rarity].color, r: 12 });
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x + 14, y - 40, 90, h + 35);
+        ctx.clip();
+        ctx.drawImage(TT.art.figureCanvas(off.id, 160, { pedestal: false }), x - 4, y - 28, 96, 96);
+        ctx.restore();
+        D.text(ctx, 'NAPI AJÁNLAT', x + 96, y + 14, { size: 15, color: '#ffd23f', lw: 3 });
+        D.text(ctx, f.name, x + 95, y + 34, { size: 21, maxWidth: 270 });
+        D.rarityStars(ctx, f.rarity, x + 101, y + 51, 11);
+        if (TT.save.owned[off.id]) D.text(ctx, 'megvan: +csillag', x + 170, y + 52, { size: 12, color: '#c8b8f0', lw: 2.5 });
+      }
+      this.menu.draw(ctx);
+    },
+
+    drawOpening(ctx) {
+      const op = this.opening;
+      if (!this.s3) {
+        D.fill(ctx, 'rgba(10,5,25,0.6)');
         const drop = U.ease.outBounce(U.clamp(op.t / 0.5, 0, 1));
         const sh = op.shake * Math.sin(op.t * 60) * 0.12;
-        const y = -100 + drop * 440;
-        if (!op.done) {
-          ctx.save();
-          ctx.globalAlpha = 0.5;
-          ctx.beginPath();
-          ctx.ellipse(TT.W / 2, 344, 90, 18, 0, 0, Math.PI * 2);
-          ctx.fillStyle = '#000';
-          ctx.fill();
-          ctx.restore();
-          drawBox(ctx, TT.W / 2, y, 2.4 + op.taps * 0.15, op.box.color, { rot: sh, lid: 0 });
-          D.text(ctx, op.taps === 0 ? 'Koppints a doboz kinyitásához!' : ['', 'Még!', 'Még egyszer!'][op.taps] || '', TT.W / 2, 420, { size: 26, align: 'center', color: '#ffd23f' });
-        }
+        if (!op.done) drawBox(ctx, TT.W / 2, -100 + drop * 440, 2.4 + op.taps * 0.15, op.box.color, { rot: sh, lid: 0 });
       }
-      TT.fx.draw(ctx, 0);
-      TT.fx.draw(ctx, 1);
+      if (!op.done && op.t > 0.4) {
+        const k = 1 + Math.sin(TT.time * 6) * 0.03;
+        ctx.save();
+        ctx.translate(TT.W / 2, TT.BOT - 62);
+        ctx.scale(k, k);
+        D.banner(ctx, op.taps === 0 ? 'Koppints a doboz kinyitásához!' : ['', 'Még!', 'Még egyszer!'][op.taps] || '', 0, 0, { size: 28, color: op.box.color });
+        ctx.restore();
+      }
     },
   };
 

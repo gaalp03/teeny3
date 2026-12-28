@@ -1,6 +1,6 @@
 'use strict';
 // Offline gyorsítótár: a játék internet nélkül is fut, ha egyszer betöltötted.
-const CACHE = 'tt3-4069beb104';
+const CACHE = 'tt3-22af3742f7';
 const FILES = [
   "./",
   "index.html",
@@ -27,8 +27,18 @@ const FILES = [
   "src/engine/input.js",
   "src/engine/model3d.js",
   "src/engine/save.js",
+  "src/engine/style.js",
   "src/engine/ui.js",
   "src/engine/util.js",
+  "src/g3/actor.js",
+  "src/g3/arena3.js",
+  "src/g3/buildings3.js",
+  "src/g3/city3.js",
+  "src/g3/core3.js",
+  "src/g3/kit.js",
+  "src/g3/play3.js",
+  "src/g3/stages3.js",
+  "src/g3/vfx3.js",
   "src/main.js",
   "src/scenes/academy.js",
   "src/scenes/battle.js",
@@ -47,7 +57,9 @@ const FILES = [
   "src/scenes/training.js",
   "src/scenes/wheel.js",
   "src/scenes/world.js",
+  "src/vendor/three.tt.js",
   "assets/fonts/TT3Display.woff2",
+  "assets/fonts/TT3Text.woff2",
   "assets/icons/icon-192.png",
   "assets/icons/icon-512.png"
 ];

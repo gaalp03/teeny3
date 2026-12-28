@@ -45,23 +45,47 @@
       TT.go('world', { dir: 'down' });
     },
     draw(ctx) {
-      D.sunburst(ctx, TT.W / 2, TT.H / 2, 800, 20, '#1b1140', '#241858', TT.time * 0.05);
-      // figura parádé
-      const n = this.parade.length;
-      for (let i = 0; i < n; i++) {
-        const x = ((i * 110 - this.t * 70) % (n * 110) + n * 110) % (n * 110) - 60;
-        if (x < -80 || x > TT.W + 80) continue;
-        TT.art.drawFigure(ctx, TT.FIG[this.parade[i]], x, TT.H - 30, 0.75, { pose: 'walk', walk: TT.time * 10 + i, facing: -1, t: TT.time + i });
+      if (!this.s3) {
+        D.backdrop(ctx, '#3a2a9c', '#0f0930');
+        const n = this.parade.length;
+        for (let i = 0; i < n; i++) {
+          const x = ((i * 110 - this.t * 70) % (n * 110) + n * 110) % (n * 110) - 160;
+          if (x < TT.L - 80 || x > TT.R + 80) continue;
+          TT.art.drawFigure(ctx, TT.FIG[this.parade[i]], x, TT.BOT - 30, 0.75, { pose: 'walk', walk: TT.time * 10 + i, facing: -1, t: TT.time + i });
+        }
       }
+      const g = ctx.createLinearGradient(0, TT.TOP, 0, TT.BOT);
+      g.addColorStop(0, 'rgba(8,3,28,0.75)');
+      g.addColorStop(0.6, 'rgba(8,3,28,0.35)');
+      g.addColorStop(0.8, 'rgba(8,3,28,0)');
+      D.fill(ctx, g);
       let y = 330 - this.t * 36;
       for (const [txt, size, color] of LINES) {
-        const a = Math.min(1, (TT.H - 120 - y) / 40, (y + 20) / 40);
-        if (txt && a > 0) D.text(ctx, txt, TT.W / 2, y, { size, align: 'center', color, alpha: a });
-        y += size + 22;
+        const a = Math.min(1, (TT.BOT - 170 - y) / 40, (y - TT.TOP + 20) / 40);
+        if (txt && a > 0) D.text(ctx, txt, TT.W / 2, y, { size: size * 1.12, align: 'center', color, alpha: a, display: size >= 30 });
+        y += size + 24;
       }
-      D.text(ctx, 'Koppints a folytatáshoz', TT.W - 16, 20, { size: 14, align: 'right', color: '#8a80b8', stroke: false });
+      D.text(ctx, 'Koppints a folytatáshoz', TT.R - 20, TT.TOP + 22, { size: 14, align: 'right', color: '#c8bcf4', stroke: false });
     },
   };
+
+  // felvonulás a város utcáján, naplementében
+  TT.use3d(scene, (G) => {
+    const V = new G.ArenaView({ key: 'street', dark: 0.5, orbit: 0.12, blur: 0.5, cam: { y: 2.3, pitch: 0.05, dist: 10.5 } });
+    V.slots = [];
+    return V;
+  }, function (V) {
+    const N = 9, GAP = 1.75, SP = 1.15, n = this.parade.length;
+    for (let k = 0; k < N; k++) {
+      const lap = Math.floor((this.t * SP + (N - 1 - k) * GAP) / (N * GAP));
+      const x = N * GAP * 0.5 - ((this.t * SP + (N - 1 - k) * GAP) % (N * GAP));
+      const id = this.parade[(k + lap * N) % n];
+      const a = V.actor('p' + k, id, { h: 1.8 });
+      V.put(a, x, 0.4 + (k % 2) * 0.7, -Math.PI / 2 + 0.55);
+      a.setAnim({ name: 'idle' });
+      a.walk(this.t * 9 + k * 1.3, 1);
+    }
+  });
 
   TT.register('credits', scene);
 })(window.TT);

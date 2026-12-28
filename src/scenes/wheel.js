@@ -40,8 +40,8 @@
     build() {
       const ready = TT.wheelReady() && !this.spin;
       this.menu.set([
-        { id: 'spin', x: TT.W / 2 - 230, y: TT.H - 66, w: 220, h: 52, label: ready ? 'Pörgesd!' : 'Holnap újra!', color: '#ff6b35', disabled: !ready, glow: ready, onClick: () => this.startSpin() },
-        { id: 'back', x: TT.W / 2 + 10, y: TT.H - 66, w: 220, h: 52, label: 'Vissza', color: '#6c5ce7', disabled: !!this.spin, onClick: () => this.leave() },
+        { id: 'spin', x: TT.W / 2 - 230, y: TT.BOT - 66, w: 220, h: 54, label: ready ? 'Pörgesd!' : 'Holnap újra!', color: '#ff6b35', disabled: !ready, glow: ready, onClick: () => this.startSpin() },
+        { id: 'back', x: TT.W / 2 + 10, y: TT.BOT - 66, w: 220, h: 54, label: 'Vissza', color: '#6c5ce7', disabled: !!this.spin, onClick: () => this.leave() },
       ]);
     },
 
@@ -83,7 +83,11 @@
       const sg = SEGS[sp.idx];
       const s = TT.save;
       s.items = s.items || {};
-      TT.fx.burst(CX, CY - R, 24, { colors: [sg.color, '#ffffff', '#ffd23f'], shape: 'star', speed: 320, size: 8, life: 0.8, layer: 1 });
+      if (this.s3) {
+        const V = this.s3.A.vfx, q = this.s3.at(CX, CY - R);
+        V.emit({ x: q.x, y: q.y, z: 0.4, n: 40, f: 'star4', colors: [sg.color, '#ffffff', '#ffd23f'], speed: 6, life: 0.9, size: 0.5, drag: 1.6 });
+        V.wave(0, this.s3.wy, 0.3, sg.color, 3.6, { flat: false, face: true });
+      } else TT.fx.burst(CX, CY - R, 24, { colors: [sg.color, '#ffffff', '#ffd23f'], shape: 'star', speed: 320, size: 8, life: 0.8, layer: 1 });
       if (sg.kind === 'coins') {
         s.coins += sg.v;
         this.result = `+${sg.v} érme!`;
@@ -134,58 +138,54 @@
       this.menu.update();
     },
 
+    // a kerék lapja (a rajzolt változat forgatja, a 3D-s a korongra feszíti)
+    face(ctx, r) {
+      SEGS.forEach((sg, i) => {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, r, i * SEG, (i + 1) * SEG);
+        ctx.closePath();
+        const g = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r);
+        g.addColorStop(0, U.shade(sg.color, 0.3));
+        g.addColorStop(1, U.shade(sg.color, -0.12));
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.lineWidth = r * 0.024;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.save();
+        ctx.rotate((i + 0.5) * SEG);
+        const k = r / 160;
+        D.text(ctx, sg.label, r * 0.6, 1, { size: (sg.kind === 'coins' ? 30 : 21) * k, align: 'center', color: '#ffffff', lw: 7 * k, display: true });
+        if (sg.kind === 'coins') D.coin(ctx, r * 0.88, 0, 10 * k);
+        ctx.restore();
+      });
+    },
+
     draw(ctx) {
-      const g = ctx.createLinearGradient(0, 0, 0, TT.H);
-      g.addColorStop(0, '#3a2a7a');
-      g.addColorStop(1, '#1b1140');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, TT.W, TT.H);
-      D.sunburst(ctx, CX, CY, 640, 18, 'rgba(255,255,255,0.05)', 'rgba(255,255,255,0)', TT.time * 0.1);
-      D.text(ctx, 'Szerencsekerék', CX, 28, { size: 30, align: 'center', color: '#ffd23f' });
-      D.text(ctx, 'Naponta egy ingyenes pörgetés!', CX, 54, { size: 16, align: 'center', color: '#c8b8f0', stroke: false });
-      // kerék
+      if (!this.s3) this.draw2d(ctx);
+      D.banner(ctx, 'SZERENCSEKERÉK', CX, TT.TOP + 38, { size: 38, color: '#e0349a' });
+      TT.drawCoins(ctx, TT.R - 18, TT.TOP + 14);
+      if (this.result) D.banner(ctx, this.result, CX, TT.BOT - 96, { size: 28, color: '#1fbf55', tilt: -0.015 });
+      else if (!this.spin) D.tag(ctx, TT.wheelReady() ? 'Naponta egy ingyenes pörgetés!' : 'Ma már pörgettél. Gyere vissza holnap!', CX, TT.BOT - 94, { size: 17 });
+      this.menu.draw(ctx);
+      TT.fx.draw(ctx, 1);
+    },
+
+    draw2d(ctx) {
+      D.backdrop(ctx, '#e0349a', '#3a0f5c');
       ctx.save();
       ctx.translate(CX, CY);
       ctx.beginPath();
       ctx.arc(0, 0, R + 12, 0, Math.PI * 2);
-      ctx.fillStyle = '#120a2c';
+      ctx.fillStyle = '#ffb31f';
       ctx.fill();
       ctx.rotate(this.rot);
-      SEGS.forEach((sg, i) => {
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, R, i * SEG, (i + 1) * SEG);
-        ctx.closePath();
-        ctx.fillStyle = sg.color;
-        ctx.fill();
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = '#120a2c';
-        ctx.stroke();
-        ctx.save();
-        ctx.rotate((i + 0.5) * SEG);
-        D.text(ctx, sg.label, R * 0.6, 1, { size: sg.kind === 'coins' ? 24 : 18, align: 'center', color: '#ffffff' });
-        if (sg.kind === 'coins') D.coin(ctx, R * 0.88, 0, 9);
-        ctx.restore();
-      });
-      // égők a peremen
-      for (let i = 0; i < 24; i++) {
-        const a = (i / 24) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.arc(Math.cos(a) * (R + 6), Math.sin(a) * (R + 6), 3.5, 0, Math.PI * 2);
-        ctx.fillStyle = (i + Math.floor(TT.time * 6)) % 2 ? '#ffd23f' : '#fff6d8';
-        ctx.fill();
-      }
+      this.face(ctx, R);
       ctx.restore();
-      // középső agy és mutató
       ctx.beginPath();
       ctx.arc(CX, CY, 34, 0, Math.PI * 2);
       ctx.fillStyle = '#ffd23f';
-      ctx.fill();
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = '#120a2c';
-      ctx.stroke();
-      D.star(ctx, CX, CY, 18, 8, 5);
-      ctx.fillStyle = '#ff6b35';
       ctx.fill();
       ctx.beginPath();
       ctx.moveTo(CX - 20, CY - R - 26);
@@ -194,15 +194,23 @@
       ctx.closePath();
       ctx.fillStyle = '#ffffff';
       ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#120a2c';
-      ctx.stroke();
-      if (this.result) D.text(ctx, this.result, CX, TT.H - 86, { size: 24, align: 'center', color: '#ffd23f' });
-      else if (!this.spin && !TT.wheelReady()) D.text(ctx, 'Ma már pörgettél. Gyere vissza holnap!', CX, TT.H - 86, { size: 18, align: 'center', color: '#c8b8f0' });
-      this.menu.draw(ctx);
-      TT.fx.draw(ctx, 1);
     },
   };
+
+  TT.use3d(scene, function (G) {
+    // a henger teteje a nézőre néz: a vászon x tengelye jobbra, y lefelé mutat, így a szögek egyeznek a rajzolttal
+    const face = G.kit.canvas(1024, 1024, (g) => {
+      g.translate(512, 512);
+      this.face(g, 512);
+    });
+    return new G.Studio('wheel', { a: '#ff3c9a', b: '#3a0650', floor: '#8a1c70', trim: '#ffd23f', rays: 20, face });
+  }, function (S) {
+    S.rot = this.rot;
+    S.fast = !!this.spin || !!this.result;
+    const x = Math.min(330, TT.VW / 2 - 110), happy = !!this.result;
+    S.act('l', 'starfire', { x: 480 - x, h: 2.15, yaw: 0.4, anim: { name: happy ? 'cheer' : 'idle' }, paint: TT.paintOf('starfire') });
+    S.act('r', 'beastboy', { x: 480 + x, h: 2.0, yaw: -0.4, anim: { name: happy ? 'cheer' : 'idle' }, paint: TT.paintOf('beastboy') });
+  });
 
   TT.register('wheel', scene);
 })(window.TT);

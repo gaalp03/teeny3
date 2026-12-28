@@ -130,30 +130,6 @@
     return U.shuffle(out);
   }
 
-  // stúdió háttér (egyszer rajzolva)
-  let bg = null;
-  function background() {
-    if (bg) return bg;
-    bg = TT.makeCanvas(TT.W, TT.H);
-    const g = bg.getContext('2d');
-    const grd = g.createLinearGradient(0, 0, 0, TT.H);
-    grd.addColorStop(0, '#2a1060');
-    grd.addColorStop(1, '#5a1f8a');
-    g.fillStyle = grd;
-    g.fillRect(0, 0, TT.W, TT.H);
-    D.sunburst(g, TT.W / 2, 150, 700, 18, 'rgba(255,255,255,0.05)', 'rgba(255,255,255,0)', 0);
-    // színpad
-    g.fillStyle = '#1d0f40';
-    g.fillRect(0, TT.H - 40, TT.W, 40);
-    g.fillStyle = 'rgba(255,210,63,0.85)';
-    for (let x = 12; x < TT.W; x += 34) {
-      g.beginPath();
-      g.arc(x, TT.H - 40, 5, 0, Math.PI * 2);
-      g.fill();
-    }
-    return bg;
-  }
-
   const scene = {
     enter(p) {
       this.p = p;
@@ -281,100 +257,118 @@
     },
 
     drawAnswer(ctx, b, k, label, focus, pressed) {
-      const q = this.qs[this.i];
-      let color = ['#ff6b35', '#3f6fd8', '#2ecc71', '#c06bff'][k];
-      if (this.state === 'reveal') {
-        if (k === q.answer) color = '#2f9e44';
-        else if (k === this.picked) color = '#e84545';
-        else color = '#5a5470';
-      }
-      D.button(ctx, b.x, b.y, b.w, b.h, '', { color, focus: focus && this.state === 'ask', pressed });
-      D.text(ctx, 'ABCD'[k], b.x + 26, b.y + b.h / 2 + 1, { size: 24, align: 'center', color: '#ffd23f' });
+      const q = this.qs[this.i], rev = this.state === 'reveal';
+      let color = ['#ff5a2a', '#2f7dff', '#12a86a', '#a83cf0'][k];
+      if (rev) color = k === q.answer ? '#1fbf55' : k === this.picked ? '#e8203a' : '#4a4468';
+      const e = U.ease.outBack(U.clamp((this.t - k * 0.07) / 0.3, 0, 1));
+      const x = b.x + (rev ? 0 : (1 - e) * (k % 2 ? 300 : -300));
+      ctx.save();
+      if (!rev) ctx.globalAlpha = U.clamp(e, 0, 1);
+      D.button(ctx, x, b.y, b.w, b.h, '', { color, focus: focus && this.state === 'ask', pressed });
+      D.skew(ctx, x + 12, b.y + b.h / 2 - 17, 38, 34, 8, 5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      D.text(ctx, 'ABCD'[k], x + 31, b.y + b.h / 2 + 1, { size: 25, align: 'center', color, stroke: false, display: true });
       let size = 21;
-      while (size > 13 && D.measure(ctx, label, size) > b.w - 66) size--;
-      D.text(ctx, label, b.x + 48, b.y + b.h / 2 + 1, { size, maxWidth: b.w - 60 });
-      if (this.state === 'reveal' && k === q.answer) D.text(ctx, '✔', b.x + b.w - 22, b.y + b.h / 2, { size: 24, align: 'center', color: '#ffffff' });
+      while (size > 13 && D.measure(ctx, label, size) > b.w - 100) size--;
+      D.text(ctx, label, x + 62, b.y + b.h / 2 + 1, { size, maxWidth: b.w - 96 });
+      if (rev && k === q.answer) D.text(ctx, '✔', x + b.w - 26, b.y + b.h / 2, { size: 26, align: 'center', color: '#ffffff' });
+      ctx.restore();
     },
 
-    drawHost(ctx) {
-      const hostTalk = this.state !== 'ask';
-      TT.art.drawToy(ctx, TT.FIG.controlfreak, 96, 300, 1.05, { pose: hostTalk ? 'cheer' : 'idle', t: this.t, yaw3d: -0.4, live: true });
-      // beszédbuborék
-      const lines = D.wrap(ctx, this.host, 520, 17).slice(0, 3);
-      const h = 22 + lines.length * 22;
-      const x = 176, y = 230 - h / 2;
-      D.panel(ctx, x, y, 560, h, { fill: '#fff8e0', r: 14, lw: 3, shadow: false });
-      ctx.fillStyle = '#fff8e0';
-      ctx.beginPath();
-      ctx.moveTo(x + 2, y + h / 2 - 9);
-      ctx.lineTo(x - 16, y + h / 2 + 4);
-      ctx.lineTo(x + 2, y + h / 2 + 9);
+    // a műsorvezető beszédbuborékja
+    bubble(ctx, x, y, w, text, size) {
+      const lines = D.wrap(ctx, text, w - 44, size).slice(0, 3), h = 22 + lines.length * (size + 6);
+      D.skew(ctx, x + 3, y + 5, w, h, 12, 9);
+      ctx.fillStyle = 'rgba(8,3,28,0.4)';
       ctx.fill();
-      lines.forEach((l, i) => D.text(ctx, l, x + 18, y + 22 + i * 22, { size: 17, color: '#1d1433', stroke: false }));
+      ctx.beginPath();
+      ctx.moveTo(x + 14, y + h / 2 - 10);
+      ctx.lineTo(x - 20, y + h / 2 + 8);
+      ctx.lineTo(x + 14, y + h / 2 + 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      D.skew(ctx, x, y, w, h, 12, 9);
+      ctx.fill();
+      lines.forEach((l, i) => D.text(ctx, l, x + 24, y + 11 + (size + 6) / 2 + i * (size + 6), { size, color: '#1d1433', stroke: false }));
     },
 
     draw(ctx) {
-      ctx.drawImage(background(), 0, 0);
-      // HUD
-      D.panel(ctx, 16, 14, 196, 66, { fill: '#2b1e5c', r: 12, lw: 3 });
-      D.text(ctx, `Kérdés: ${Math.min(this.i + 1, COUNT)} / ${COUNT}`, 30, 36, { size: 19, color: '#ffffff' });
-      D.text(ctx, `Jó válasz: ${this.right}`, 30, 62, { size: 19, color: '#7bff6b' });
-      D.panel(ctx, TT.W - 212, 14, 196, 66, { fill: '#2b1e5c', r: 12, lw: 3 });
-      D.text(ctx, 'Pontszám', TT.W - 198, 36, { size: 16, color: '#c8b8f0', lw: 3 });
-      D.text(ctx, U.fmt(this.score), TT.W - 198, 62, { size: 21, color: '#ffd23f' });
+      if (!this.s3) {
+        D.backdrop(ctx, '#7a2ad0', '#1c0a4a');
+        TT.art.drawToy(ctx, TT.FIG.controlfreak, TT.L + 84, 480, 1.0, { pose: this.state !== 'ask' ? 'cheer' : 'idle', t: this.t, yaw3d: -0.4, live: true });
+      }
+      if (this.state !== 'end') {
+        D.chip(ctx, TT.L + 16, TT.TOP + 14, 150, 'KÉRDÉS', `${Math.min(this.i + 1, COUNT)} / ${COUNT}`);
+        D.chip(ctx, TT.L + 11, TT.TOP + 80, 150, 'JÓ VÁLASZ', String(this.right), { color: '#7bff6b' });
+        D.chip(ctx, TT.R - 166, TT.TOP + 14, 150, 'PONTSZÁM', U.fmt(this.score), { color: '#ffd23f', vc: '#ffd23f', right: true });
+      }
 
       if (this.state === 'count') {
-        D.text(ctx, 'TITÁN-KVÍZ!', TT.W / 2, 140, { size: 64, align: 'center', color: '#ffd23f' });
-        D.text(ctx, `${COUNT} kérdés, kérdésenként ${TIME} másodperc. A gyors válasz több pontot ér!`, TT.W / 2, 400, { size: 18, align: 'center', color: '#e8e2ff' });
-        D.text(ctx, TT.input.isTouch() ? 'Koppints a válaszra.' : 'Kattints a válaszra, vagy nyilak + Enter.', TT.W / 2, 430, { size: 16, align: 'center', color: '#c8b8f0' });
-        this.drawHost(ctx);
+        const k = U.ease.outBack(U.clamp(this.t / 0.4, 0, 1));
+        ctx.save();
+        ctx.translate(TT.W / 2, 126);
+        ctx.scale(k, k);
+        D.banner(ctx, 'TITÁN-KVÍZ!', 0, 0, { size: 66, color: '#a83cf0', tilt: -0.03 });
+        ctx.restore();
+        this.bubble(ctx, 262, 214, 520, this.host, 20);
+        D.text(ctx, `${COUNT} kérdés, kérdésenként ${TIME} másodperc. A gyors válasz több pontot ér!`, TT.W / 2, 400, { size: 20, align: 'center' });
+        D.text(ctx, TT.input.isTouch() ? 'Koppints a válaszra.' : 'Kattints a válaszra, vagy nyilak + Enter.', TT.W / 2, 432, { size: 16, align: 'center', color: '#dcd2ff' });
         TT.fx.draw(ctx, 1);
         return;
       }
 
       if (this.state === 'end') {
-        this.drawHost(ctx);
-        ctx.fillStyle = 'rgba(10,5,25,0.55)';
-        ctx.fillRect(0, 290, TT.W, TT.H - 290);
-        D.panel(ctx, TT.W / 2 - 260, 296, 520, 190, { fill: '#2b1e5c', r: 20, lw: 4 });
-        D.text(ctx, `${this.right} / ${COUNT} jó válasz${this.newBest ? '  — ÚJ REKORD!' : ''}`, TT.W / 2, 326, { size: 26, align: 'center', color: this.newBest ? '#7bff6b' : '#ffffff' });
-        D.coin(ctx, TT.W / 2 - 70, 362, 14);
-        D.text(ctx, '+' + this.result.coins + ' érme', TT.W / 2 - 48, 363, { size: 24, color: '#ffd23f' });
-        D.text(ctx, this.result.paid ? `Ma még ${this.result.left} teljes jutalmú játék van hátra.` : 'Mára elfogytak a teljes jutalmak (holnap újra!).', TT.W / 2, 388, { size: 14, align: 'center', color: '#c8b8f0', stroke: false });
+        D.resultCard(ctx, {
+          title: this.right >= COUNT ? 'HIBÁTLAN!' : 'VÉGE!', color: '#a83cf0', y: 112, h: 356, main: `${this.right} / ${COUNT} jó válasz${this.newBest ? '  —  ÚJ REKORD!' : ''}`, mainColor: this.newBest ? '#7bff6b' : '#ffffff', coins: this.result.coins,
+          notes: [[this.host, '#ffffff'], [this.result.paid ? `Ma még ${this.result.left} teljes jutalmú játék van hátra.` : 'Mára elfogytak a teljes jutalmak (holnap újra!).']],
+        }, this.t);
         if (this.t > 0.6) this.menu.draw(ctx);
         TT.fx.draw(ctx, 1);
         return;
       }
 
-      const q = this.qs[this.i];
+      const q = this.qs[this.i], rev = this.state === 'reveal';
       // kérdés kártya
-      const qx = q.fig ? 300 : 170, qw = TT.W - qx - 40;
-      D.panel(ctx, qx, 100, qw, 120, { fill: '#2b1e5c', r: 16, lw: 3 });
-      const lines = D.wrap(ctx, q.text, qw - 40, 24).slice(0, 3);
+      const ke = rev ? 1 : U.ease.outBack(U.clamp(this.t / 0.3, 0, 1));
+      ctx.save();
+      ctx.translate(TT.W / 2, 160);
+      ctx.scale(ke, ke);
+      ctx.translate(-TT.W / 2, -160);
+      const qx = q.fig ? 322 : 190, qw = TT.W - 190 - qx + (q.fig ? 20 : 0);
+      D.panel(ctx, qx, 94, qw, 132, { fill: '#2b1f70', lw: 3 });
+      const lines = D.wrap(ctx, q.text, qw - 50, 24).slice(0, 4);
       lines.forEach((l, k) => D.text(ctx, l, qx + qw / 2, 160 + (k - (lines.length - 1) / 2) * 30, { size: 24, align: 'center', color: '#ffffff' }));
       if (q.fig) {
-        D.panel(ctx, 150, 92, 136, 136, { fill: '#fff8e0', r: 16, lw: 3 });
-        const reveal = this.state === 'reveal';
-        ctx.drawImage(TT.art.figureCanvas(q.fig, 128, { pedestal: false, silhouette: q.sil && !reveal, paint: null }), 154, 96, 128, 128);
-        if (q.sil && !reveal) D.text(ctx, '?', 218, 160, { size: 44, align: 'center', color: '#ffd23f' });
+        D.skew(ctx, 182, 92, 138, 138, 12, 10);
+        const g = ctx.createLinearGradient(0, 92, 0, 230);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(1, '#c8b4ff');
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#ffd23f';
+        ctx.stroke();
+        ctx.drawImage(TT.art.figureCanvas(q.fig, 128, { pedestal: false, silhouette: q.sil && !rev, paint: null }), 187, 96, 128, 128);
+        if (q.sil && !rev) D.text(ctx, '?', 251, 162, { size: 54, align: 'center', color: '#ffd23f', display: true });
       }
-      // időzítő
-      D.bar(ctx, BX, 250, BW * 2 + BGAP, 18, this.left / TIME, { color: this.left < 4 ? '#ff4f4f' : '#4cd964' });
-      D.text(ctx, Math.ceil(this.left) + ' mp', TT.W / 2, 259.5, { size: 13, align: 'center', lw: 3 });
-      // a műsorvezető csak értékeléskor szól közbe
-      TT.art.drawToy(ctx, TT.FIG.controlfreak, 76, 300, 0.85, { pose: this.state === 'reveal' ? 'cheer' : 'idle', t: this.t, yaw3d: -0.4, live: true });
-      if (this.state === 'reveal') {
-        D.panel(ctx, BX, 284, BW * 2 + BGAP, 60, { fill: '#fff8e0', r: 12, lw: 3, shadow: false });
-        const hl = D.wrap(ctx, this.host, BW * 2 - 20, 17).slice(0, 2);
-        hl.forEach((l, k) => D.text(ctx, l, TT.W / 2, 314 + (k - (hl.length - 1) / 2) * 21, { size: 17, align: 'center', color: '#1d1433', stroke: false }));
-      } else if (this.streak >= 2) {
-        D.text(ctx, `Sorozat: ${this.streak} jó válasz`, TT.W / 2, 314, { size: 18, align: 'center', color: '#ffd23f' });
-      }
+      ctx.restore();
+      D.timer(ctx, this.left, TIME, 4);
+      if (rev) this.bubble(ctx, BX + 34, 240, BW * 2 + BGAP - 34, this.host, 17);
+      else if (this.streak >= 2) D.banner(ctx, `SOROZAT ×${this.streak}`, TT.W / 2, 268, { size: 26, color: '#e0349a', tilt: -0.03 });
       this.menu.draw(ctx);
       TT.fx.draw(ctx, 0);
       TT.fx.draw(ctx, 1);
     },
   };
+
+  TT.use3d(scene, (G) => new G.Studio('quiz', { a: '#b03cff', b: '#1c0644', floor: '#4a1c90', trim: '#ff7ad8', curtain: '#d0205a', rays: 16 }), function (S) {
+    const big = this.state === 'count' || this.state === 'end';
+    const good = this.state === 'reveal' && this.streak > 0;
+    S.hx = U.lerp(S.hx == null ? 170 : S.hx, big ? 170 : Math.max(TT.L + 88, 0), 0.12);
+    S.act('host', 'controlfreak', { x: this.state === 'end' ? 100 : S.hx, h: 2.15, yaw: 0.4, anim: { name: this.state !== 'ask' ? 'cheer' : 'idle' } });
+    S.fast = good;
+  });
 
   TT.QUIZ_COUNT = COUNT;
   TT.register('quiz', scene);

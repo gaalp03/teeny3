@@ -119,8 +119,8 @@
     TT.ui.push({
       update() {
         const I = TT.input;
-        const max = Math.max(0, total - (TT.H - Y0 - 24));
-        if (I.hit('back') || I.hit('ok') || I.tapIn(TT.W - 74, 18, 56, 56)) {
+        const max = Math.max(0, total - (TT.BOT - Y0 - 24));
+        if (I.hit('back') || I.hit('ok') || I.tapIn(TT.R - 86, TT.TOP + 6, 78, 78)) {
           TT.audio.sfx('back');
           this.close();
           if (cb) cb();
@@ -140,16 +140,15 @@
       draw(ctx) {
         if (!rows) layout(ctx);
         ctx.save();
-        ctx.fillStyle = 'rgba(13,8,32,0.95)';
-        ctx.fillRect(0, 0, TT.W, TT.H);
-        D.text(ctx, 'Frissítések', X, 46, { size: 32, color: '#ffd23f' });
-        D.button(ctx, TT.W - 74, 18, 56, 56, '×', { color: '#e84545', size: 30 });
+        D.backdrop(ctx, '#3a2a9c', '#0f0930');
+        D.banner(ctx, 'FRISSÍTÉSEK', TT.W / 2, TT.TOP + 40, { size: 36, color: '#e0349a' });
+        D.button(ctx, TT.R - 78, TT.TOP + 14, 58, 58, '×', { color: '#e8354d', size: 34 });
         ctx.beginPath();
-        ctx.rect(0, Y0 - 6, TT.W, TT.H - Y0 + 6);
+        ctx.rect(TT.L, Y0 - 6, TT.VW, TT.BOT - Y0 + 6);
         ctx.clip();
         let y = Y0 - scroll;
         for (const r of rows) {
-          if (y + r.h > Y0 - 10 && y < TT.H) {
+          if (y + r.h > Y0 - 10 && y < TT.BOT) {
             const isNew = r.n.v > seen;
             D.panel(ctx, X, y, W, r.h, { fill: isNew ? '#3a2a7a' : '#2b1e5c', r: 12, lw: 2.5, stroke: isNew ? '#ffd23f' : '#120a2c', shadow: false });
             if (isNew) {

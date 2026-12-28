@@ -5,7 +5,7 @@
   const D = TT.D;
   const COLS = 5, ROWS = 4, PAIRS = (COLS * ROWS) / 2;
   const CW = 92, CH = 100, GAP = 12;
-  const GX = (TT.W - (COLS * CW + (COLS - 1) * GAP)) / 2, GY = 96;
+  const GX = (TT.W - (COLS * CW + (COLS - 1) * GAP)) / 2, GY = 90;
   const DUR = 90;
   const DAILY_PAID = 3;
   const BEST_GOAL = 14;
@@ -13,31 +13,6 @@
   function today() {
     const d = new Date();
     return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
-  }
-
-  // képregényes pöttyös háttér (egyszer rajzolva)
-  let bg = null;
-  function background() {
-    if (bg) return bg;
-    bg = TT.makeCanvas(TT.W, TT.H);
-    const g = bg.getContext('2d');
-    g.fillStyle = '#3f6fd8';
-    g.fillRect(0, 0, TT.W, TT.H);
-    g.fillStyle = 'rgba(255,255,255,0.12)';
-    for (let y = 0; y < TT.H; y += 18) for (let x = (y / 18) % 2 ? 9 : 0; x < TT.W; x += 18) {
-      g.beginPath();
-      g.arc(x, y, 4, 0, Math.PI * 2);
-      g.fill();
-    }
-    g.fillStyle = 'rgba(255,210,63,0.9)';
-    g.beginPath();
-    g.moveTo(0, TT.H);
-    g.lineTo(0, TT.H - 70);
-    g.lineTo(TT.W, TT.H - 20);
-    g.lineTo(TT.W, TT.H);
-    g.closePath();
-    g.fill();
-    return bg;
   }
 
   const scene = {
@@ -178,34 +153,65 @@
     drawCard(ctx, c, focus) {
       const sx = Math.max(0.03, Math.abs(Math.cos(c.f * Math.PI)));
       const face = c.f > 0.5;
-      const sc = 1 + c.pop * 0.12;
+      const lift = Math.sin(c.f * Math.PI) * 0.12;
+      const sc = 1 + c.pop * 0.16 + lift;
+      // osztás: a lapok egymás után repülnek a helyükre
+      const i = this.cards.indexOf(c), dk = this.state === 'count' ? U.ease.outBack(U.clamp((this.t - 0.25 - i * 0.045) / 0.35, 0, 1)) : 1;
+      if (dk <= 0) return;
       ctx.save();
-      ctx.translate(c.x + CW / 2, c.y + CH / 2);
+      ctx.translate(U.lerp(TT.W / 2, c.x + CW / 2, dk), U.lerp(TT.BOT + 120, c.y + CH / 2, dk));
+      ctx.rotate((1 - dk) * 1.5);
+      D.rr(ctx, -CW / 2 * sx + 3, -CH / 2 + 7 + lift * 30, CW * sx, CH, 11);
+      ctx.fillStyle = 'rgba(8,3,28,0.38)';
+      ctx.fill();
       ctx.scale(sx * sc, sc);
+      D.rr(ctx, -CW / 2, -CH / 2, CW, CH, 11);
+      const g = ctx.createLinearGradient(0, -CH / 2, 0, CH / 2);
       if (face) {
-        D.panel(ctx, -CW / 2, -CH / 2, CW, CH, { fill: c.done ? '#d8ffd0' : '#fff8e0', r: 10, lw: 3, shadow: false });
-        ctx.drawImage(TT.art.figureCanvas(c.id, 96, { pedestal: false }), -48, -52, 96, 96);
         const col = TT.TYPES[TT.FIG[c.id].type].color;
-        ctx.fillStyle = col;
-        ctx.fillRect(-CW / 2 + 6, CH / 2 - 12, CW - 12, 5);
-      } else {
-        D.panel(ctx, -CW / 2, -CH / 2, CW, CH, { fill: '#e84545', r: 10, lw: 3, shadow: false });
-        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-        ctx.lineWidth = 2;
-        D.rr(ctx, -CW / 2 + 7, -CH / 2 + 7, CW - 14, CH - 14, 6);
-        ctx.stroke();
-        D.star(ctx, 0, 0, 30, 15, 10);
-        ctx.fillStyle = '#ffd23f';
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(1, c.done ? '#b8ffc4' : U.mix(col, '#ffffff', 0.6));
+        ctx.fillStyle = g;
         ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = '#1d1433';
-        ctx.stroke();
-        D.text(ctx, 'T', 0, 2, { size: 26, align: 'center', color: '#ffffff' });
+        ctx.save();
+        ctx.clip();
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(-CW / 2, CH / 2 - 14);
+        ctx.lineTo(CW / 2, CH / 2 - 26);
+        ctx.lineTo(CW / 2, CH / 2);
+        ctx.lineTo(-CW / 2, CH / 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.drawImage(TT.art.figureCanvas(c.id, 96, { pedestal: false }), -48, -53, 96, 96);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = c.done ? '#1fbf55' : '#ffffff';
+      } else {
+        g.addColorStop(0, '#6a3cf0');
+        g.addColorStop(1, '#3a1ca8');
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.save();
+        ctx.clip();
+        ctx.globalAlpha = 0.16;
+        ctx.drawImage(D.halftone(), -CW / 2 - 60, -10, 220, 90);
+        ctx.restore();
+        D.star(ctx, 0, 0, 34, 20, 9, 0.2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        D.star(ctx, 0, 0, 29, 17, 9, 0.2);
+        ctx.fillStyle = '#ff3b5a';
+        ctx.fill();
+        D.text(ctx, 'T', 0, 2, { size: 30, align: 'center', color: '#ffffff', lw: 5, display: true });
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
       }
+      D.rr(ctx, -CW / 2 + 2, -CH / 2 + 2, CW - 4, CH - 4, 10);
+      ctx.stroke();
       ctx.restore();
       if (focus) {
         ctx.save();
-        D.rr(ctx, c.x - 4, c.y - 4, CW + 8, CH + 8, 13);
+        D.rr(ctx, c.x - 5, c.y - 5, CW + 10, CH + 10, 14);
         ctx.lineWidth = 4;
         ctx.strokeStyle = c.done ? 'rgba(123,255,107,0.8)' : '#ffd23f';
         ctx.stroke();
@@ -214,51 +220,45 @@
     },
 
     draw(ctx) {
-      ctx.drawImage(background(), 0, 0);
-      // nézők a két oldalon
       const happy = this.cheer > 0 || (this.state === 'end' && this.cleared);
-      TT.art.drawToy(ctx, TT.FIG.robin, 110, 500, 1.05, { pose: happy ? 'cheer' : 'idle', t: this.t, yaw3d: -0.45, live: true });
-      TT.art.drawToy(ctx, TT.FIG.raven, TT.W - 110, 500, 1.05, { pose: happy ? 'cheer' : 'cast', t: this.t, facing: -1, yaw3d: 0.45, live: true });
+      if (!this.s3) {
+        D.backdrop(ctx, '#2f6fe8', '#14205c');
+        TT.art.drawToy(ctx, TT.FIG.robin, TT.L + 105, 500, 1.05, { pose: happy ? 'cheer' : 'idle', t: this.t, yaw3d: -0.45, live: true });
+        TT.art.drawToy(ctx, TT.FIG.raven, TT.R - 105, 500, 1.05, { pose: happy ? 'cheer' : 'cast', t: this.t, facing: -1, yaw3d: 0.45, live: true });
+      }
       if (this.state === 'play') this.menu.draw(ctx);
       else for (const c of this.cards) this.drawCard(ctx, c, false);
       TT.fx.draw(ctx, 0);
       // HUD
-      D.panel(ctx, 16, 14, 196, 66, { fill: '#2b1e5c', r: 12, lw: 3 });
-      D.text(ctx, 'Lépés: ' + this.moves, 30, 36, { size: 20, color: '#ffffff' });
-      D.text(ctx, `Pár: ${this.pairs} / ${PAIRS}`, 30, 62, { size: 20, color: '#ffd23f' });
+      D.chip(ctx, TT.L + 16, TT.TOP + 14, 150, 'LÉPÉS', String(this.moves));
+      D.chip(ctx, TT.L + 11, TT.TOP + 80, 150, 'PÁROK', `${this.pairs} / ${PAIRS}`, { color: '#7bff6b' });
       const left = this.state === 'play' ? Math.max(0, DUR - this.t) : this.state === 'end' ? this.leftAtEnd : DUR;
-      D.bar(ctx, 236, 34, 488, 22, left / DUR, { color: left < 15 ? '#ff4f4f' : '#4cd964' });
-      D.text(ctx, Math.ceil(left) + ' mp', TT.W / 2, 45.5, { size: 15, align: 'center', lw: 3 });
-      D.panel(ctx, TT.W - 212, 14, 196, 66, { fill: '#2b1e5c', r: 12, lw: 3 });
-      D.text(ctx, 'Rekord', TT.W - 198, 36, { size: 16, color: '#c8b8f0', lw: 3 });
-      D.text(ctx, TT.save.flags.memBest ? TT.save.flags.memBest + ' lépés' : '—', TT.W - 198, 62, { size: 20, color: '#7bff6b' });
-
+      D.timer(ctx, left, DUR, 15);
+      D.chip(ctx, TT.R - 166, TT.TOP + 14, 150, 'REKORD', TT.save.flags.memBest ? TT.save.flags.memBest + ' lépés' : '—', { color: '#3fd8ff', right: true });
       if (this.state === 'count') {
-        ctx.fillStyle = 'rgba(10,5,25,0.55)';
-        ctx.fillRect(0, 0, TT.W, TT.H);
-        D.text(ctx, 'FIGURA-MEMÓRIA!', TT.W / 2, 170, { size: 60, align: 'center', color: '#ffd23f' });
-        D.text(ctx, 'Találd meg a figurapárokat! Minél kevesebb lépés, annál több érme.', TT.W / 2, 238, { size: 21, align: 'center' });
-        D.text(ctx, TT.input.isTouch() ? 'Koppints a kártyákra. Jól figyelj: az elején egy pillanatra mindet látod!' : 'Kattints a kártyákra, vagy nyilak + Enter. Az elején egy pillanatra mindet látod!', TT.W / 2, 274, { size: 17, align: 'center', color: '#e8e2ff' });
-        const n = 3 - Math.floor(this.t / 0.75);
-        D.text(ctx, n > 0 ? String(n) : 'FIGYELJ!', TT.W / 2, 350, { size: 66, align: 'center', color: '#ffffff' });
+        D.introCard(ctx, 'FIGURA-MEMÓRIA!', ['Találd meg a figurapárokat! Minél kevesebb lépés, annál több érme.',
+          TT.input.isTouch() ? 'Koppints a kártyákra. Az elején egy pillanatra mindet látod!' : 'Kattints a kártyákra, vagy nyilak + Enter. Az elején egy pillanatra mindet látod!'], this.t, 0.75, 'FIGYELJ!');
       }
       if (this.state === 'end') {
-        ctx.fillStyle = 'rgba(10,5,25,0.6)';
-        ctx.fillRect(0, 0, TT.W, TT.H);
-        D.panel(ctx, TT.W / 2 - 260, 110, 520, 360, { fill: '#2b1e5c', r: 20, lw: 4 });
-        D.text(ctx, this.cleared ? 'KÉSZ!' : 'VÉGE!', TT.W / 2, 160, { size: 48, align: 'center', color: '#ffd23f' });
-        const line = this.cleared ? `${this.moves} lépésből${this.newBest ? '  — ÚJ REKORD!' : ''}` : `${this.pairs} pár ${PAIRS}-ből`;
-        D.text(ctx, line, TT.W / 2, 220, { size: 30, align: 'center', color: this.newBest ? '#7bff6b' : '#ffffff' });
-        D.coin(ctx, TT.W / 2 - 70, 278, 16);
-        D.text(ctx, '+' + this.result.coins + ' érme', TT.W / 2 - 46, 279, { size: 28, color: '#ffd23f' });
         const tip = this.cleared && this.moves > BEST_GOAL && !(TT.save.ach || {}).memory ? `Tipp: ${BEST_GOAL} lépésen belül teljesítményt kapsz!` : '';
-        D.text(ctx, this.result.paid ? `Ma még ${this.result.left} teljes jutalmú játék van hátra.` : 'Mára elfogytak a teljes jutalmak (holnap újra!).', TT.W / 2, 330, { size: 17, align: 'center', color: '#c8b8f0', stroke: false });
-        if (tip) D.text(ctx, tip, TT.W / 2, 356, { size: 15, align: 'center', color: '#ffe066', stroke: false });
+        D.resultCard(ctx, {
+          title: this.cleared ? 'KÉSZ!' : 'VÉGE!', color: this.cleared ? '#1fbf55' : '#ff5a2a', y: 104,
+          main: this.cleared ? `${this.moves} lépésből${this.newBest ? '  —  ÚJ REKORD!' : ''}` : `${this.pairs} pár ${PAIRS}-ből`, mainColor: this.newBest ? '#7bff6b' : '#ffffff', coins: this.result.coins,
+          notes: [[this.result.paid ? `Ma még ${this.result.left} teljes jutalmú játék van hátra.` : 'Mára elfogytak a teljes jutalmak (holnap újra!).'], [tip, '#ffe066']],
+        }, this.t);
         if (this.t > 0.6) this.menu.draw(ctx);
       }
       TT.fx.draw(ctx, 1);
     },
   };
+
+  TT.use3d(scene, (G) => new G.Studio('memory', { a: '#2f8bff', b: '#0c1a52', floor: '#23409c', trim: '#ffd23f', curtain: '#3a4ad0', rays: 18 }), function (S) {
+    const happy = this.cheer > 0 || (this.state === 'end' && this.cleared);
+    const x = Math.min(395, TT.VW / 2 - 92);
+    S.act('l', 'robin', { x: 480 - x, h: 2.05, yaw: 0.45, anim: { name: happy ? 'cheer' : 'idle' }, paint: TT.paintOf('robin') });
+    S.act('r', 'raven', { x: 480 + x, h: 2.05, yaw: -0.45, anim: { name: happy ? 'cheer' : 'idle' }, paint: TT.paintOf('raven') });
+    S.fast = happy;
+  });
 
   TT.MEMORY_BEST_GOAL = BEST_GOAL;
   TT.register('memory', scene);

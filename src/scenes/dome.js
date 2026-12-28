@@ -152,10 +152,10 @@
 
     build() {
       const cups = this.cups();
-      const step = cups.length > 7 ? 48 : cups.length > 6 ? 55 : cups.length > 5 ? 63 : cups.length > 4 ? 76 : 92;
-      const ch = cups.length > 7 ? 44 : cups.length > 6 ? 51 : cups.length > 5 ? 58 : cups.length > 4 ? 70 : 82;
+      const step = Math.min(92, (TT.BOT - 82 - 74) / cups.length);
+      const ch = step - 6;
       const items = cups.map((c, i) => ({
-        id: 'cup' + i, x: 20, y: 70 + i * step, w: 300, h: ch, cup: c, i,
+        id: 'cup' + i, x: TT.L + 20, y: 74 + i * step, w: 300, h: ch, cup: c, i,
         onClick: () => {
           this.sel = i;
           this.build();
@@ -167,12 +167,13 @@
       const wk = c && c.id === 'weekly' ? weeklyState() : null;
       const ok = c && this.unlocked(c) && (c.id === 'endless' || (sv ? !sv.over : wk ? !wk.done : !TT.cupDone(c.id)));
       const label = sv ? (sv.over ? 'Holnap újra!' : 'HARC!') : wk ? (wk.done ? 'Jövő héten!' : 'HARC!') : c && TT.cupDone(c.id) && c.id !== 'endless' ? 'Megnyerve!' : 'HARC!';
-      items.push({ id: 'fight', x: 600, y: 456, w: 330, h: 64, label, color: '#ff4f4f', size: 30, disabled: !ok,
+      items.push({ id: 'fight', x: TT.R - 330, y: TT.BOT - 82, w: 310, h: 68, label, color: '#ff4f4f', size: 30, disabled: !ok,
         onDisabled: () => TT.ui.toast(sv ? 'A mai tornának vége. Holnap újra próbálhatod!' : wk ? 'Az e heti kihívást már teljesítetted. Hétfőn új jön!' : c && TT.cupDone(c.id) ? 'Ezt a kupát már megnyerted!' : 'Ez a kupa még zárva van.', { color: '#ff8a80' }),
         onClick: () => this.fight(), glow: ok });
-      items.push({ id: 'team', x: 350, y: 456, w: 230, h: 64, label: 'Csapat', color: '#3fa7ff', onClick: () => TT.go('collection', { from: 'dome', venue: this.venue, back: this.p.back, sel: this.sel, foe: this.foeTeam() }) });
-      items.push({ id: 'back', x: 20, y: 470, w: 160, h: 52, label: 'Vissza', color: '#6c5ce7', sfx: 'back', onClick: () => TT.go('world', { pos: this.p.back, dir: 'down' }) });
+      items.push({ id: 'team', x: TT.R - 570, y: TT.BOT - 82, w: 226, h: 68, label: 'Csapat', size: 24, color: '#3fa7ff', onClick: () => TT.go('collection', { from: 'dome', venue: this.venue, back: this.p.back, sel: this.sel, foe: this.foeTeam() }) });
+      items.push({ id: 'back', x: TT.L + 20, y: TT.BOT - 70, w: 150, h: 54, label: 'Vissza', color: '#6c5ce7', sfx: 'back', onClick: () => TT.go('world', { pos: this.p.back, dir: 'down' }) });
       this.menu.set(items);
+      this.vw = TT.VW;
     },
 
     // a kiválasztott versenyben a következő ellenfél figurái (a csapatszerkesztő ehhez igazítja a „legjobb csapatot”)
@@ -425,6 +426,7 @@
         TT.go('world', { pos: this.p.back, dir: 'down' });
         return;
       }
+      if (this.vw !== TT.VW) this.build();
       const prev = this.sel;
       this.menu.update();
       const f = this.menu.items[this.menu.focus];
@@ -440,11 +442,12 @@
       const sel = b.i === this.sel;
       const unl = this.unlocked(c);
       const done = c.id !== 'endless' && TT.cupDone(c.id);
-      D.panel(ctx, b.x + (sel ? 8 : 0), b.y, b.w, b.h, { fill: unl ? (sel ? U.shade(c.color, -0.25) : '#2b1e5c') : '#3a3450', r: 14, lw: 3, stroke: focus ? '#ffffff' : '#120a2c' });
-      const x = b.x + (sel ? 8 : 0);
+      const x = b.x + (sel ? 14 : 0);
+      D.card(ctx, x, b.y, b.w, b.h - 6, { fill: unl ? (sel ? D.PAL.cream : '#2b1f5c') : '#4a4366', side: unl ? c.color : '#8d86a6', sel: sel || focus, selColor: focus && !sel ? '#ffd23f' : '#ffffff', r: 11 });
+      const ink = sel && unl;
       // kupa ikon
       ctx.save();
-      ctx.translate(x + 40, b.y + b.h / 2 + 1);
+      ctx.translate(x + 46, b.y + b.h / 2 - 3);
       if (b.h < 55) ctx.scale(0.78, 0.78);
       ctx.beginPath();
       ctx.moveTo(-16, -20);
@@ -461,18 +464,18 @@
       ctx.fillRect(-11, 15, 22, 6);
       ctx.strokeRect(-11, 15, 22, 6);
       ctx.restore();
-      const ly = b.h - (b.h < 55 ? 12 : b.h < 80 ? 16 : 26);
-      D.text(ctx, c.name, x + 72, b.y + b.h * 0.36, { size: b.h < 55 ? 18 : b.h < 60 ? 20 : 22 });
-      if (!unl) D.text(ctx, 'Zárva', x + 72, b.y + ly, { size: 16, color: '#a89cd8' });
-      else if (c.id === 'endless') D.text(ctx, `Legjobb: ${TT.save.endless || 0}. hullám`, x + 72, b.y + ly, { size: 16, color: '#ffe9a0' });
+      const ly = b.h - (b.h < 55 ? 16 : b.h < 80 ? 21 : 29);
+      D.text(ctx, c.name, x + 76, b.y + b.h * 0.33, { size: b.h < 55 ? 19 : b.h < 60 ? 21 : 24, display: true, maxWidth: b.w - 90, color: ink ? D.INK : '#ffffff', stroke: false });
+      if (!unl) D.text(ctx, 'Zárva', x + 76, b.y + ly, { size: 16, color: '#d8d2ea', stroke: false });
+      else if (c.id === 'endless') D.text(ctx, `Legjobb: ${TT.save.endless || 0}. hullám`, x + 76, b.y + ly, { size: 16, color: ink ? '#8a4a00' : '#ffe9a0', stroke: false });
       else if (c.id === 'friend') {
-        D.text(ctx, TT.save.lastFriend ? 'Utolsó: ' + TT.save.lastFriend.name : 'Csapatkóddal', x + 72, b.y + ly, { size: 16, color: '#ffe9a0', maxWidth: 210 });
+        D.text(ctx, TT.save.lastFriend ? 'Utolsó: ' + TT.save.lastFriend.name : 'Csapatkóddal', x + 76, b.y + ly, { size: 16, color: ink ? '#8a4a00' : '#ffe9a0', stroke: false, maxWidth: 210 });
       } else if (c.id === 'survival') {
         const sv = survivalState();
-        D.text(ctx, sv.won ? 'Ma megnyerted!' : sv.over ? 'Ma véget ért' : `Kör: ${sv.round + 1}/5`, x + 72, b.y + ly, { size: 16, color: sv.won ? '#7bff6b' : sv.over ? '#ff8a80' : '#ffe9a0' });
+        D.text(ctx, sv.won ? 'Ma megnyerted!' : sv.over ? 'Ma véget ért' : `Kör: ${sv.round + 1}/5`, x + 76, b.y + ly, { size: 16, color: sv.won ? (ink ? '#0a7a34' : '#7bff6b') : sv.over ? (ink ? '#b81c10' : '#ff8a80') : ink ? '#8a4a00' : '#ffe9a0', stroke: false });
       } else if (c.id === 'weekly') {
         const wk = weeklyState();
-        D.text(ctx, wk.done ? 'E héten kész!' : `Meccs: ${wk.step + 1}/3`, x + 72, b.y + ly, { size: 16, color: wk.done ? '#7bff6b' : '#ffe9a0' });
+        D.text(ctx, wk.done ? 'E héten kész!' : `Meccs: ${wk.step + 1}/3`, x + 76, b.y + ly, { size: 16, color: wk.done ? (ink ? '#0a7a34' : '#7bff6b') : ink ? '#8a4a00' : '#ffe9a0', stroke: false });
       }
       else {
         const step = TT.save.cupStep[c.id] || 0;
@@ -487,86 +490,107 @@
           ctx.strokeStyle = '#1d1433';
           ctx.stroke();
         }
-        if (done) D.text(ctx, 'KÉSZ', x + b.w - 20, b.y + ly, { size: 16, align: 'right', color: '#7bff6b' });
+        if (done) D.text(ctx, 'KÉSZ', x + b.w - 20, b.y + ly, { size: 16, align: 'right', color: ink ? '#0a7a34' : '#7bff6b', stroke: false });
       }
+    },
+
+    // a kiválasztott meccs csapata a színpadon (vagy a győztes Robin)
+    lineup() {
+      const c = this.cups()[this.sel];
+      if (!c || !this.unlocked(c)) return { ids: [], done: false };
+      const sv = c.id === 'survival' ? survivalState() : null, wk = c.id === 'weekly' ? weeklyState() : null;
+      const done = sv ? sv.over : wk ? wk.done : c.id !== 'endless' && TT.cupDone(c.id);
+      if (done) return { ids: sv && !sv.won ? [] : TT.save.team.slice(0, 3), done: true };
+      return { ids: this.nextMatch(c).m.team.map((t) => t.id), done: false };
     },
 
     draw(ctx) {
-      TT.backdrop.draw(ctx, this.venue === 'vault' ? 'vault' : 'dome', TT.time);
-      ctx.fillStyle = 'rgba(10,5,25,0.55)';
-      ctx.fillRect(0, 0, TT.W, TT.H);
-      D.text(ctx, this.venue === 'vault' ? 'MINT TREZOR' : 'CSATAKUPOLA', 24, 38, { size: 36, color: '#ffd23f' });
-      D.panel(ctx, TT.W - 182, 12, 166, 40, { fill: '#2b1e5c', r: 12, lw: 2.5 });
-      D.coin(ctx, TT.W - 160, 32, 12);
-      D.text(ctx, U.fmt(TT.save.coins), TT.W - 140, 33, { size: 22, color: '#ffd23f' });
+      const cups = this.cups(), c = cups[this.sel];
+      if (!this.s3) TT.backdrop.draw(ctx, this.venue === 'vault' ? 'vault' : 'dome', TT.time);
+      const sh = ctx.createLinearGradient(TT.L, 0, TT.L + 420, 0);
+      sh.addColorStop(0, 'rgba(8,3,28,0.7)');
+      sh.addColorStop(1, 'rgba(8,3,28,0)');
+      ctx.fillStyle = sh;
+      ctx.fillRect(TT.L, TT.TOP, 420, TT.VH);
+      D.banner(ctx, this.venue === 'vault' ? 'MINT TREZOR' : 'CSATAKUPOLA', TT.L + 158, TT.TOP + 36, { size: 32, color: this.venue === 'vault' ? '#12a886' : '#ff5a2a' });
+      TT.drawCoins(ctx, TT.R - 18, TT.TOP + 14);
 
-      const cups = this.cups();
-      const c = cups[this.sel];
-      // részletek
-      const px = 350, py = 70, pw = 590, ph = 374;
-      D.panel(ctx, px, py, pw, ph, { fill: '#2b1e5c', r: 18, lw: 3 });
+      // részletek: üveglap fent, alatta a színpadon az ellenfél csapata
+      const px = TT.L + 356, pw = TT.R - 20 - px, py = 66;
       if (c) {
-        D.text(ctx, c.name, px + 22, py + 34, { size: 30, color: c.color });
-        const dl = D.wrap(ctx, c.desc || '', pw - 44, 16);
-        dl.forEach((l, i) => D.text(ctx, l, px + 22, py + 64 + i * 20, { size: 16, color: '#e8e2ff', stroke: false }));
-        if (!this.unlocked(c)) {
-          D.text(ctx, 'Nyerd meg előbb: ' + TT.CUP[c.req].name, px + pw / 2, py + 200, { size: 22, align: 'center', color: '#ff8a80' });
-        } else {
-          const nm = this.nextMatch(c);
-          const sv = c.id === 'survival' ? survivalState() : null;
-          const wk = c.id === 'weekly' ? weeklyState() : null;
-          const done = sv ? sv.over : wk ? wk.done : c.id !== 'endless' && TT.cupDone(c.id);
-          const m = nm.m;
-          if (done) {
-            D.text(ctx, sv ? (sv.won ? 'Ma megnyerted a tornát!' : 'A mai tornának vége — holnap újra!') : wk ? 'E heti kihívás teljesítve!' : 'Megnyerted ezt a kupát!', px + pw / 2, py + 170, { size: 28, align: 'center', color: sv && !sv.won ? '#ff8a80' : '#7bff6b' });
-            TT.art.drawFigure(ctx, TT.FIG.robin, px + pw / 2, py + 330, 1.2, { pose: 'cheer' });
-          } else {
-            if (c.id === 'friend' && !TT.save.lastFriend) {
-              D.text(ctx, 'Nyomd meg a HARC! gombot a kódhoz.', px + pw / 2, py + 200, { size: 22, align: 'center', color: '#ffe9a0' });
-            } else D.text(ctx, nm.boss ? 'FŐELLENSÉG' : c.id === 'endless' ? `${nm.step + 1}. hullám` : c.id === 'survival' ? `${nm.step + 1}/5. kör` : c.id === 'friend' ? 'Kihívás' : c.id === 'weekly' ? `${nm.step + 1}/3. meccs` : `${nm.step + 1}. meccs`, px + 22, py + 112, { size: 20, color: nm.boss ? '#ff4f4f' : '#ffd23f' });
-            D.text(ctx, m.name, px + 22, py + 142, { size: 30 });
-            // ellenfél csapata
-            m.team.forEach((t, i) => {
-              const fx = px + 90 + i * 150, fy = py + 330;
-              ctx.save();
-              ctx.globalAlpha = 0.9;
-              TT.art.drawFigure(ctx, TT.FIG[t.id], fx, fy, 0.95, { facing: -1, t: TT.time + i });
-              ctx.restore();
-              D.text(ctx, TT.FIG[t.id].short, fx, fy + 22, { size: 15, align: 'center', maxWidth: 140 });
-              D.text(ctx, 'Szint ' + t.lvl, fx, fy - 140, { size: 15, align: 'center', color: '#ffd23f' });
-              D.typeIcon(ctx, TT.FIG[t.id].type, fx + 44, fy - 140, 10);
-            });
-            // típus-tipp az ellenfél csapata ellen (a heti kihívásnál ott a csapat-sor)
-            const ct = !wk && TT.counterType(m.team);
-            if (ct) {
-              const T = TT.TYPES[ct.counter];
-              const tip = `Tipp: ${T.name} típus ellenük +30%`;
-              const tw = D.measure(ctx, tip, 14);
-              D.text(ctx, tip, px + pw - 22, py + 136, { size: 14, align: 'right', color: T.color, lw: 3 });
-              D.typeIcon(ctx, ct.counter, px + pw - 34 - tw, py + 135, 8);
-            }
-            // heti kihívás: ki harcol a szabály szerint
-            if (wk) {
-              const wt = weeklyTeam();
-              D.text(ctx, wt.length ? 'Csapatod ehhez: ' + wt.map((id) => TT.FIG[id].short).join(', ') : 'Nincs a szabálynak megfelelő figurád!', px + 22, py + 370, { size: 15, color: wt.length ? '#9be7ff' : '#ff8a80', lw: 3, maxWidth: pw - 44 });
-            }
-            // ajánlott szint (a heti kihívásnál a ténylegesen harcoló csapaté)
-            const wt = wk ? weeklyTeam() : null;
+        const dl = D.wrap(ctx, c.desc || '', pw - 60, 16), unl = this.unlocked(c);
+        const nm = unl ? this.nextMatch(c) : null, m = nm && nm.m;
+        const L = this.lineup();
+        const h = 52 + dl.length * 20 + (unl && !L.done ? 58 : 6);
+        D.card(ctx, px, py, pw, h, { fill: '#2b1f5c', side: c.color, r: 14, lip: 6 });
+        D.text(ctx, c.name, px + 34, py + 26, { size: 30, color: c.color, stroke: false, display: true, maxWidth: pw - 60 });
+        dl.forEach((l, i) => D.text(ctx, l, px + 33, py + 54 + i * 20, { size: 16, color: '#ece6ff', stroke: false }));
+        const M = px + pw / 2, by = py + 54 + dl.length * 20;
+        const sv = c.id === 'survival' ? survivalState() : null, wk = c.id === 'weekly' ? weeklyState() : null;
+        if (!unl) D.banner(ctx, 'Nyerd meg előbb: ' + TT.CUP[c.req].name, M, 280, { size: 28, color: '#5a5478' });
+        else if (L.done) D.banner(ctx, sv ? (sv.won ? 'MA MEGNYERTED!' : 'MÁRA VÉGE — HOLNAP ÚJRA!') : wk ? 'E HETI KIHÍVÁS TELJESÍTVE!' : 'MEGNYERTED EZT A KUPÁT!', M, py + h + 34, { size: 30, color: sv && !sv.won ? '#e8203a' : '#1fbf55', tilt: -0.02 });
+        else {
+          const lab = nm.boss ? 'FŐELLENSÉG' : c.id === 'endless' ? `${nm.step + 1}. hullám` : sv ? `${nm.step + 1}/5. kör` : c.id === 'friend' ? 'Kihívás' : wk ? `${nm.step + 1}/3. meccs` : `${nm.step + 1}. meccs`;
+          D.text(ctx, c.id === 'friend' && !TT.save.lastFriend ? 'Nyomd meg a HARC! gombot a kódhoz.' : lab.toUpperCase(), px + 32, by + 6, { size: 17, color: nm.boss ? '#ff6b6b' : '#ffd23f', display: true });
+          D.text(ctx, m.name, px + 31, by + 32, { size: 27, display: true, maxWidth: pw * 0.46 });
+          // ajánlott szint (a heti kihívásnál a ténylegesen harcoló csapaté)
+          const wt = wk ? weeklyTeam() : null;
+          if (m.team.length) {
             const avg = wt && wt.length ? wt.reduce((a, id) => a + TT.save.owned[id].lvl, 0) / wt.length : teamAvg();
             const rec = c.minLvl || Math.round(m.team.reduce((a, t) => a + t.lvl, 0) / 3);
-            D.text(ctx, `Csapatod átlagszintje: ${avg.toFixed(1)}  ·  Ajánlott: ${rec}+`, px + pw - 22, py + 112, { size: 15, align: 'right', color: avg + 1 >= rec ? '#7bff6b' : '#ff8a80' });
+            D.text(ctx, `Átlagszinted ${avg.toFixed(1)} · Ajánlott ${rec}+`, px + pw - 28, by + 8, { size: 15, align: 'right', color: avg + 1 >= rec ? '#7bff6b' : '#ff8a80' });
           }
+          const mode = TT.battleMode && TT.battleMode(Object.assign({ bg: this.venue === 'vault' ? 'vault' : 'dome' }, m));
+          if (mode) D.text(ctx, 'Harcmód: ' + mode.name, px + pw - 28, by + 34, { size: 16, align: 'right', color: mode.color });
+          // nevek a figurák alatt
+          const spots = m.team.map((t, i) => (this.s3 ? this.s3.spot(i) : { x: px + 90 + i * (pw - 180) / 2, y: 410 }));
+          m.team.forEach((t, i) => {
+            const f = TT.FIG[t.id], q = spots[i];
+            if (!this.s3) TT.art.drawFigure(ctx, f, q.x, q.y, 0.95, { facing: -1, t: TT.time + i });
+            const str = f.short, w = Math.max(96, D.measure(ctx, str, 17) + 52);
+            D.card(ctx, q.x - w / 2, q.y + 8, w, 40, { fill: D.PAL.cream, r: 9, lip: 4, line: 3 });
+            ctx.fillStyle = TT.RARITY[f.rarity].color;
+            ctx.fillRect(q.x - w / 2 + 8, q.y + 42, w - 16, 3.5);
+            D.typeIcon(ctx, f.type, q.x - w / 2 + 20, q.y + 25, 10);
+            D.text(ctx, str, q.x + 12, q.y + 18, { size: 16, align: 'center', maxWidth: w - 44, color: D.INK, stroke: false });
+            D.text(ctx, 'Szint ' + t.lvl, q.x + 12, q.y + 34, { size: 13, align: 'center', color: '#6a5a8a', stroke: false });
+          });
+          // típus-tipp az ellenfél ellen; heti kihívásnál a szabály szerinti csapat
+          const ct = !wk && m.team.length && TT.counterType(m.team);
+          if (ct) D.tag(ctx, `Tipp: ${TT.TYPES[ct.counter].name} típus ellenük +30%`, M, py + h + 30, { size: 15, color: TT.TYPES[ct.counter].color });
+          if (wk) D.tag(ctx, wt.length ? 'Csapatod: ' + wt.map((id) => TT.FIG[id].short).join(', ') : 'Nincs a szabálynak megfelelő figurád!', M, py + h + 30, { size: 15, color: wt.length ? '#9be7ff' : '#ff8a80' });
         }
       }
       // saját csapat kicsiben (heti kihívásnál a szabály szerinti csapat)
-      const cur = this.cups()[this.sel];
-      const shown = cur && cur.id === 'weekly' && weeklyTeam().length ? weeklyTeam() : TT.save.team;
-      shown.forEach((id, i) => {
-        ctx.drawImage(TT.art.figureCanvas(id, 96), 196 + i * 48, 466, 48, 48);
-      });
+      const shown = c && c.id === 'weekly' && weeklyTeam().length ? weeklyTeam() : TT.save.team;
+      if (TT.VW > 1010) shown.forEach((id, i) => ctx.drawImage(TT.art.figureCanvas(id, 96, { pedestal: false }), TT.L + 186 + i * 54, TT.BOT - 78, 62, 62));
       this.menu.draw(ctx);
     },
   };
+
+  TT.use3d(scene, function (G) {
+    const V = new G.ArenaView({ key: this.venue === 'vault' ? 'vault' : 'dome', orbit: 0.1, blur: 0.4, cheer: 0.35, cam: { y: 1.3, pitch: 0.09, dist: 11.4 }, offX: 170 });
+    V.sx = [-2.5, 0, 2.5];
+    V.spot = (i) => V.project(V.sx[i], 0, i === 1 ? 0.9 : 0);
+    return V;
+  }, function (V) {
+    const L = this.lineup(), k = L.ids.join();
+    if (V.k !== k) {
+      V.k = k;
+      V.pop = 0;
+      V.A.vfx.clear();
+    }
+    V.pop = Math.min(2, V.pop + 1 / 60);
+    V.cfg.offX = (TT.L + 356 + TT.R - 20) / 2 - 480;
+    [0, 1, 2].forEach((i) => {
+      if (!L.ids[i]) return V.drop('e' + i);
+      const a = V.actor('e' + i, L.ids[i], { h: 1.95, paint: L.done ? TT.paintOf(L.ids[i]) : null });
+      const e = U.clamp((V.pop - i * 0.1) / 0.35, 0, 1);
+      V.put(a, V.sx[i], i === 1 ? 0.9 : 0, -V.sx[i] * 0.06, (1 - U.ease.outBounce(e)) * 2.4);
+      a.root.visible = e > 0;
+      a.setAnim({ name: L.done || (V.pop > 0.5 && V.pop < 1.5) ? 'cheer' : 'idle' });
+    });
+  });
 
   TT.register('dome', scene);
 })(window.TT);

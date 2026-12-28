@@ -43,16 +43,21 @@
     mouse: { x: -100, y: -100, active: false },
     wheel: 0,
     swallowed: false,
+    // telefonon (durva mutató, érintőképernyő) már az első képkockától az érintős felület látszik
+    phone: (navigator.maxTouchPoints > 0 || 'ontouchstart' in window) && (!window.matchMedia || window.matchMedia('(pointer: coarse)').matches),
     lastDevice: 'keyboard',
     stick: { x: 0, y: 0 },
     anyPressed: false,
   };
 
+  if (input.phone) input.lastDevice = 'touch';
+
   input.init = function (canvas) {
     window.addEventListener('keydown', (e) => {
       if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'].includes(e.code)) e.preventDefault();
       TT.audio.unlock();
-      input.lastDevice = 'keyboard';
+      // a telefon vissza- és hangerőgombja nem billentyűzet: csak valódi billentyűre vált át a kiírás
+      if (!input.phone || /^(Key|Arrow|Space|Enter|Shift)/.test(e.code)) input.lastDevice = 'keyboard';
       if (!keysDown.has(e.code)) {
         keysPressed.add(e.code);
         input.anyPressed = true;

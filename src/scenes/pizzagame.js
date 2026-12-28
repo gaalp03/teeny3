@@ -32,7 +32,7 @@
       const r = Math.random();
       const kind = r < 0.06 ? 'gold' : r < 0.3 + k * 0.1 ? 'tape' : 'pizza';
       this.items.push({
-        kind, x: U.rand(60, TT.W - 60), y: -30, vy: U.rand(170, 240) + k * 160, rot: Math.random() * 6, vr: U.rand(-4, 4),
+        kind, x: U.rand(60, TT.W - 60), y: TT.TOP - 40, vy: U.rand(170, 240) + k * 160, rot: Math.random() * 6, vr: U.rand(-4, 4),
       });
     },
 
@@ -114,7 +114,8 @@
             this.combo = 0;
             TT.audio.sfx('stun');
             TT.shake(6, 0.25);
-            TT.fx.text(it.x, it.y - 30, '-3', { color: '#ff6b6b', tsize: 28 });
+            TT.fx.text(it.x, it.y - 30, '-3', { color: '#ff6b6b', tsize: 34 });
+            if (this.s3) this.s3.pop(it.x, it.y, false);
           } else {
             const pts = it.kind === 'gold' ? 5 : 1;
             this.combo++;
@@ -122,7 +123,8 @@
             this.score += pts + bonus;
             TT.audio.sfx(it.kind === 'gold' ? 'found' : 'coin');
             TT.fx.text(it.x, it.y - 30, '+' + (pts + bonus) + (bonus ? ' KOMBÓ!' : ''), { color: it.kind === 'gold' ? '#ffd23f' : '#ffffff', tsize: bonus ? 30 : 24 });
-            TT.fx.burst(it.x, it.y, 8, { colors: ['#ffd23f', '#ff6b35', '#ffffff'], shape: 'star', speed: 200, size: 5, life: 0.4 });
+            if (this.s3) this.s3.pop(it.x, it.y, true);
+            else TT.fx.burst(it.x, it.y, 8, { colors: ['#ffd23f', '#ff6b35', '#ffffff'], shape: 'star', speed: 200, size: 5, life: 0.4 });
           }
         }
         if (!it.done && it.y > TT.H + 20) {
@@ -187,62 +189,34 @@
     },
 
     draw(ctx) {
-      // pizzéria háttér
-      ctx.fillStyle = '#fff4e0';
-      ctx.fillRect(0, 0, TT.W, TT.H);
-      for (let j = 0; j < 4; j++) for (let i = 0; i < 24; i++) {
-        if ((i + j) % 2) continue;
-        ctx.fillStyle = '#e84545';
-        ctx.fillRect(i * 40, 440 + j * 25, 40, 25);
-      }
-      ctx.fillStyle = '#2e8b3a';
-      ctx.fillRect(0, 0, TT.W, 22);
-      for (let i = 0; i < 12; i++) {
-        ctx.fillStyle = i % 2 ? '#ffffff' : '#e84545';
-        ctx.beginPath();
-        ctx.moveTo(i * 80, 22);
-        ctx.lineTo(i * 80 + 80, 22);
-        ctx.lineTo(i * 80 + 80, 44);
-        ctx.arc(i * 80 + 40, 44, 40, 0, Math.PI);
-        ctx.fill();
-      }
-      // Beast Boy
-      const pose = this.stun > 0 ? 'stun' : this.state === 'end' ? 'cheer' : Math.abs(this.vx) > 40 ? 'walk' : 'cast';
-      TT.art.drawToy(ctx, TT.FIG.beastboy, this.x, 470, 1.15, { pose, moving: pose === 'walk', walk: this.t * 14, dir: Math.abs(this.vx) > 40 ? (this.vx < 0 ? 'left' : 'right') : 'down', t: this.t, live: true });
-      for (const it of this.items) this.drawItem(ctx, it);
+      if (!this.s3) this.draw2d(ctx);
       TT.fx.draw(ctx, 0);
-      // HUD
-      D.panel(ctx, 16, 56, 190, 50, { fill: '#2b1e5c', r: 12, lw: 3 });
-      D.text(ctx, 'Pizza: ' + this.score, 30, 82, { size: 26, color: '#ffd23f' });
-      const left = this.state === 'play' ? Math.max(0, DUR - this.t) : this.state === 'count' ? DUR : 0;
-      D.bar(ctx, 230, 70, 500, 22, left / DUR, { color: left < 8 ? '#ff4f4f' : '#4cd964' });
-      D.text(ctx, Math.ceil(left) + ' mp', 480, 81.5, { size: 15, align: 'center', lw: 3 });
-      D.text(ctx, 'Rekord: ' + (TT.save.flags.pizzaBest || 0), TT.W - 20, 82, { size: 18, align: 'right', color: '#2b1e5c', stroke: false });
-      if (this.combo >= 3) D.text(ctx, 'Kombó ×' + this.combo, TT.W / 2, 130, { size: 22, align: 'center', color: '#ff6b35' });
-
+      D.chip(ctx, TT.L + 16, TT.TOP + 14, 160, 'PIZZA', String(this.score), { size: 28, vc: '#ffd23f', color: '#ff5a2a' });
+      D.timer(ctx, this.state === 'play' ? Math.max(0, DUR - this.t) : this.state === 'count' ? DUR : 0, DUR, 8);
+      D.chip(ctx, TT.R - 156, TT.TOP + 14, 140, 'REKORD', String(TT.save.flags.pizzaBest || 0), { color: '#3fd8ff', right: true });
+      if (this.combo >= 3 && this.state === 'play') D.banner(ctx, 'KOMBÓ ×' + this.combo, TT.W / 2, TT.TOP + 92, { size: 26 + Math.min(12, this.combo), color: '#e0349a', tilt: -0.04 });
       if (this.state === 'count') {
-        ctx.fillStyle = 'rgba(10,5,25,0.45)';
-        ctx.fillRect(0, 0, TT.W, TT.H);
-        D.text(ctx, 'PIZZAFOGÓ!', TT.W / 2, 170, { size: 64, align: 'center', color: '#ffd23f' });
-        D.text(ctx, 'Kapd el a pizzákat, kerüld Mr. Mint ragasztószalagjait!', TT.W / 2, 240, { size: 22, align: 'center' });
-        D.text(ctx, TT.input.isTouch() ? 'Érintsd meg a képernyőt arra, amerre menni akarsz.' : 'Mozgás: ← → vagy A / D (egérrel is mehet)', TT.W / 2, 276, { size: 18, align: 'center', color: '#e8e2ff' });
-        const n = 3 - Math.floor(this.t / 0.75);
-        D.text(ctx, n > 0 ? String(n) : 'RAJTA!', TT.W / 2, 350, { size: 70, align: 'center', color: '#ffffff' });
+        D.introCard(ctx, 'PIZZAFOGÓ!', ['Kapd el a pizzákat, kerüld Mr. Mint ragasztószalagjait!', TT.input.isTouch() ? 'Érintsd meg a képernyőt arra, amerre menni akarsz.' : 'Mozgás: ← → vagy A / D (egérrel is mehet)'], this.t, 0.75, 'RAJTA!');
       }
       if (this.state === 'end') {
-        ctx.fillStyle = 'rgba(10,5,25,0.6)';
-        ctx.fillRect(0, 0, TT.W, TT.H);
-        D.panel(ctx, TT.W / 2 - 260, 110, 520, 360, { fill: '#2b1e5c', r: 20, lw: 4 });
-        D.text(ctx, 'VÉGE!', TT.W / 2, 160, { size: 48, align: 'center', color: '#ffd23f' });
-        D.text(ctx, `${this.score} pizza${this.newBest ? '  — ÚJ REKORD!' : ''}`, TT.W / 2, 220, { size: 30, align: 'center', color: this.newBest ? '#7bff6b' : '#ffffff' });
-        D.coin(ctx, TT.W / 2 - 70, 278, 16);
-        D.text(ctx, '+' + this.result.coins + ' érme', TT.W / 2 - 46, 279, { size: 28, color: '#ffd23f' });
-        D.text(ctx, this.result.paid ? `Ma még ${this.result.left} teljes jutalmú játék van hátra.` : 'Mára elfogytak a teljes jutalmak (holnap újra!).', TT.W / 2, 334, { size: 17, align: 'center', color: '#c8b8f0', stroke: false });
+        D.resultCard(ctx, {
+          title: 'VÉGE!', y: 104, main: `${this.score} pizza${this.newBest ? '  —  ÚJ REKORD!' : ''}`, mainColor: this.newBest ? '#7bff6b' : '#ffffff', coins: this.result.coins,
+          notes: [[this.result.paid ? `Ma még ${this.result.left} teljes jutalmú játék van hátra.` : 'Mára elfogytak a teljes jutalmak (holnap újra!).']],
+        }, this.t);
         if (this.t > 0.6) this.menu.draw(ctx);
       }
       TT.fx.draw(ctx, 1);
     },
+
+    draw2d(ctx) {
+      D.backdrop(ctx, '#ff9a4a', '#a82a2a');
+      const pose = this.stun > 0 ? 'stun' : this.state === 'end' ? 'cheer' : Math.abs(this.vx) > 40 ? 'walk' : 'cast';
+      TT.art.drawToy(ctx, TT.FIG.beastboy, this.x, 470, 1.15, { pose, moving: pose === 'walk', walk: this.t * 14, dir: Math.abs(this.vx) > 40 ? (this.vx < 0 ? 'left' : 'right') : 'down', t: this.t, live: true });
+      for (const it of this.items) this.drawItem(ctx, it);
+    },
   };
+
+  TT.use3d(scene, (G) => new G.Pizza(), function (S) { S.sync(this); });
 
   TT.register('pizzagame', scene);
 })(window.TT);

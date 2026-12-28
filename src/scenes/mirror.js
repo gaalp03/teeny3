@@ -108,6 +108,8 @@
       return base * lvlK * comboK * TT.matchMult(m.fig, this.boss.fig);
     },
     hurtMe(base) {
+      if (this.s3) this.s3.strike(false);
+      this.foe3 = { t: 0 };
       const st = STAGES[this.stage];
       const m = this.me();
       const d = base * (st.hit / 9) * TT.matchMult(this.boss.fig, m.fig);
@@ -129,6 +131,8 @@
     },
     hitBoss(d, x, y, perfect) {
       const b = this.boss;
+      this.act3 = { t: 0, big: d > 7 };
+      if (this.s3) this.s3.strike(true, x, y, d > 7);
       b.hp = Math.max(0, b.hp - d);
       this.score += Math.round(d * 10);
       this.pop(x, y - 34, perfect ? 'TÖKÉLETES!' : 'JÓ', perfect ? '#7bff6b' : '#ffffff', perfect ? 20 : 16);
@@ -152,7 +156,8 @@
       this.notes = [];
       this.superRun = null;
       TT.audio.sfx('ko');
-      TT.fx.burst(700, 260, 30, { colors: ['#8e5cff', '#ffffff', '#3fd8ff'], shape: 'star', speed: 340, size: 8, life: 0.9, layer: 1 });
+      if (this.s3) this.s3.ko();
+      else TT.fx.burst(700, 260, 30, { colors: ['#8e5cff', '#ffffff', '#3fd8ff'], shape: 'star', speed: 340, size: 8, life: 0.9, layer: 1 });
       const ms = msave();
       ms.best = Math.max(ms.best, this.stage + 1);
       if (this.stage + 1 < STAGES.length) {
@@ -339,6 +344,8 @@
       this.flash = Math.max(0, this.flash - dt);
       for (const f of this.fx) f.t += dt;
       this.fx = this.fx.filter((f) => f.t < 0.8);
+      if (this.act3) this.act3.t += dt;
+      if (this.foe3) this.foe3.t += dt;
       const I = TT.input;
       if (TT.ui.overlayActive()) return;
       if (I.hit('back')) {
@@ -416,74 +423,52 @@
     },
 
     // ---------- rajz ----------
-    drawBg(ctx) {
-      const g = ctx.createLinearGradient(0, 0, 0, TT.H);
-      g.addColorStop(0, '#120a2c');
-      g.addColorStop(1, '#2a1460');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, TT.W, TT.H);
-      // lebegő kövek és tükörszilánkok
-      for (let i = 0; i < 14; i++) {
-        const x = (i * 137 + this.t * (8 + (i % 3) * 6)) % (TT.W + 80) - 40;
-        const y = 60 + ((i * 89) % 420) + Math.sin(this.t + i) * 8;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(this.t * 0.2 + i);
-        ctx.beginPath();
-        ctx.moveTo(0, -10 - (i % 4) * 3);
-        ctx.lineTo(8, 0);
-        ctx.lineTo(0, 10 + (i % 4) * 3);
-        ctx.lineTo(-8, 0);
-        ctx.closePath();
-        ctx.fillStyle = i % 2 ? 'rgba(200,208,218,0.25)' : 'rgba(142,92,255,0.25)';
-        ctx.fill();
-        ctx.restore();
-      }
-      if (STAGES[this.stage] && STAGES[this.stage].dark && this.state === 'play') {
-        // Trigon: sötétség, csak a jelek körül világos
-        ctx.fillStyle = 'rgba(5,0,15,0.35)';
-        ctx.fillRect(0, 0, TT.W, TT.H);
-      }
-    },
-
     drawNote(ctx, n) {
       const st = STAGES[this.stage];
       const col = KIND_COL[n.kind];
       const k = U.clamp(n.t / n.due, 0, 1.2);
-      let alpha = 1;
+      let alpha = U.clamp(n.t / 0.12, 0, 1);
       // Trigon trükkje: a jel csak a közeledés második felében látszik
       if (st.dark) alpha = U.clamp((k - 0.45) / 0.25, 0, 1);
       if (n.t > n.due) alpha *= U.clamp(1 - (n.t - n.due) / GOOD, 0, 1);
-      const r = n.kind === 'hold' ? 44 : 34;
+      const r = n.kind === 'hold' ? 46 : 36, now = Math.abs(n.t - n.due) < PERFECT;
       ctx.save();
       ctx.globalAlpha = alpha;
+      ctx.translate(n.x, n.y);
       // szűkülő kör
       if (!n.held) {
+        const R = r + 3 + (1 - Math.min(1, k)) * 74;
         ctx.beginPath();
-        ctx.arc(n.x, n.y, r + (1 - Math.min(1, k)) * 70, 0, Math.PI * 2);
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = col;
+        ctx.arc(0, 0, R, 0, Math.PI * 2);
+        ctx.lineWidth = 9;
+        ctx.strokeStyle = 'rgba(8,3,28,0.4)';
+        ctx.stroke();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = now ? '#ffffff' : col;
         ctx.stroke();
       }
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = U.rgba(col, 0.85);
+      const p = 1 + (now ? 0.12 : 0);
+      ctx.scale(p, p);
+      if (n.kind === 'bomb') D.star(ctx, 0, 0, r + 6, r - 5, 10, TT.time * 2);
+      else {
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+      }
+      const g = ctx.createRadialGradient(-r * 0.3, -r * 0.4, 2, 0, 0, r * 1.1);
+      g.addColorStop(0, U.shade(col, 0.45));
+      g.addColorStop(1, U.shade(col, -0.2));
+      ctx.fillStyle = g;
       ctx.fill();
       ctx.lineWidth = 4;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.lineWidth = 3;
       ctx.strokeStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, r - 6, 0, Math.PI * 2);
       ctx.stroke();
       const label = n.chain ? String(n.num) : { atk: 'ÜSS', def: 'VÉDD', bomb: 'NE!', hold: 'TARTSD' }[n.kind];
-      D.text(ctx, label, n.x, n.y + 1, { size: n.chain ? 30 : n.kind === 'hold' ? 15 : 16, align: 'center', color: '#ffffff' });
+      D.text(ctx, label, 0, 1, { size: n.chain ? 38 : n.kind === 'hold' ? 19 : 22, align: 'center', color: '#ffffff', lw: 6, display: true });
       if (n.held) {
         ctx.beginPath();
-        ctx.arc(n.x, n.y, r + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * n.held.k);
-        ctx.lineWidth = 8;
-        ctx.strokeStyle = '#ffffff';
+        ctx.arc(0, 0, r + 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * n.held.k);
+        ctx.lineWidth = 11;
+        ctx.strokeStyle = '#ffd23f';
         ctx.stroke();
       }
       ctx.restore();
@@ -491,69 +476,135 @@
 
     draw(ctx) {
       ctx.save();
-      if (this.shake > 0) ctx.translate(U.rand(-6, 6) * this.shake * 4, U.rand(-6, 6) * this.shake * 4);
-      this.drawBg(ctx);
       const me = this.me();
-      // figurák: te balra, a tükörkép jobbra (tükrözve)
-      if (me) TT.art.drawFigure(ctx, me.fig, 90, 500, 1.15, { pedestal: false, facing: 1, t: this.t, live3d: true, paint: TT.paintOf(me.id) });
-      if (this.boss) {
-        TT.art.drawFigure(ctx, this.boss.fig, 880, 500, this.boss.who === 'trigon' ? 1.35 : 1.15, { pedestal: false, facing: -1, t: this.t, live3d: true });
+      if (!this.s3) {
+        if (this.shake > 0) ctx.translate(U.rand(-6, 6) * this.shake * 4, U.rand(-6, 6) * this.shake * 4);
+        D.backdrop(ctx, '#6a2ac8', '#120530');
+        if (me) TT.art.drawFigure(ctx, me.fig, TT.L + 95, 500, 1.15, { pedestal: false, facing: 1, t: this.t, live3d: true, paint: TT.paintOf(me.id) });
+        if (this.boss) TT.art.drawFigure(ctx, this.boss.fig, TT.R - 95, 500, this.boss.who === 'trigon' ? 1.35 : 1.15, { pedestal: false, facing: -1, t: this.t, live3d: true });
       }
+      if (STAGES[this.stage] && STAGES[this.stage].dark && this.state === 'play') D.fill(ctx, 'rgba(5,0,15,0.4)');
       for (const n of this.notes) this.drawNote(ctx, n);
       // szuper gomb
       if (this.superReady || this.superRun) {
-        const b = this.superBtn();
-        const pr = this.superRun ? this.superRun.pulse : 0;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.r * (1 + pr * 0.12 + (this.superRun ? 0 : Math.sin(this.t * 8) * 0.04)), 0, Math.PI * 2);
-        ctx.fillStyle = '#ffd23f';
+        const b = this.superBtn(), run = this.superRun;
+        const k = 1 + (run ? run.pulse * 0.14 : Math.sin(this.t * 8) * 0.05);
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.scale(k, k);
+        D.star(ctx, 3, 7, b.r + 26, b.r + 4, 14, this.t);
+        ctx.fillStyle = 'rgba(8,3,28,0.45)';
         ctx.fill();
-        ctx.lineWidth = 6;
-        ctx.strokeStyle = INK;
-        ctx.stroke();
-        D.text(ctx, this.superRun ? String(this.superRun.taps) : 'SZUPER', b.x, b.y - 6, { size: this.superRun ? 40 : 26, align: 'center', color: INK, stroke: false });
-        D.text(ctx, this.superRun ? `PÜFÖLD! ${Math.max(0, SUPER_T - this.superRun.t).toFixed(1)} mp` : 'koppints!', b.x, b.y + 30, { size: 14, align: 'center', color: INK, stroke: false });
+        D.star(ctx, 0, 0, b.r + 26, b.r + 4, 14, this.t);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        D.star(ctx, 0, 0, b.r + 17, b.r - 2, 14, this.t);
+        const g = ctx.createRadialGradient(0, -20, 5, 0, 0, b.r + 16);
+        g.addColorStop(0, '#fff2a0');
+        g.addColorStop(1, '#ff9a1f');
+        ctx.fillStyle = g;
+        ctx.fill();
+        D.text(ctx, run ? String(run.taps) : 'SZUPER', 0, -8, { size: run ? 60 : 36, align: 'center', lw: 9, display: true });
+        D.text(ctx, run ? `PÜFÖLD! ${Math.max(0, SUPER_T - run.t).toFixed(1)} mp` : 'koppints!', 0, 34, { size: 16, align: 'center' });
+        ctx.restore();
       }
       // hatások
       for (const f of this.fx) {
         ctx.save();
-        ctx.globalAlpha = 1 - f.t / 0.8;
-        D.text(ctx, f.text, f.x, f.y - f.t * 40, { size: f.size, align: 'center', color: f.color });
+        ctx.globalAlpha = U.clamp((0.8 - f.t) * 3, 0, 1);
+        const z = 0.6 + U.ease.outBack(U.clamp(f.t / 0.18, 0, 1)) * 0.4;
+        ctx.translate(f.x, f.y - f.t * 34);
+        ctx.scale(z, z);
+        D.text(ctx, f.text, 0, 0, { size: f.size * 1.25, align: 'center', color: f.color, display: true });
         ctx.restore();
       }
       if (this.flash > 0) {
-        ctx.fillStyle = `rgba(232,69,69,${this.flash})`;
-        ctx.fillRect(0, 0, TT.W, TT.H);
+        const g = ctx.createRadialGradient(TT.W / 2, TT.H / 2, 200, TT.W / 2, TT.H / 2, TT.VW * 0.62);
+        g.addColorStop(0, 'rgba(232,30,60,0)');
+        g.addColorStop(1, `rgba(232,30,60,${this.flash * 2.4})`);
+        D.fill(ctx, g);
       }
       ctx.restore();
       this.drawHud(ctx);
+      TT.fx.draw(ctx, 1);
     },
 
     drawHud(ctx) {
+      const pane = (x, w, c, mir) => {
+        D.card(ctx, x, TT.TOP + 12, w, 76, { fill: '#2b1f5c', side: mir ? null : c, r: 12 });
+      };
+      const Y = TT.TOP + 12;
       // csapat HP
-      D.panel(ctx, 12, 10, 300, 74, { fill: '#1f3a7a', r: 14, lw: 3 });
+      pane(TT.L + 14, 306, '#3fa7ff');
       this.team.forEach((m, i) => {
-        const y = 22 + i * 20;
-        D.text(ctx, m.fig.short, 24, y + 6, { size: 13, color: i === this.cur ? '#ffd23f' : m.hp > 0 ? '#ffffff' : '#8a7ab8', maxWidth: 90 });
-        D.bar(ctx, 120, y, 180, 12, m.hp / 100, { color: m.hp > 50 ? '#4cd964' : m.hp > 25 ? '#ffcc00' : '#ff3b30' });
+        const y = Y + 11 + i * 22;
+        D.text(ctx, m.fig.short, TT.L + 36 - i * 2, y + 7, { size: 14, color: i === this.cur ? '#ffd23f' : m.hp > 0 ? '#ffffff' : '#8a7ab8', maxWidth: 96 });
+        D.bar(ctx, TT.L + 136 - i * 2, y, 168, 14, m.hp / 100, { color: m.hp > 50 ? '#4cd964' : m.hp > 25 ? '#ffcc00' : '#ff3b30' });
       });
       if (this.boss) {
-        D.panel(ctx, TT.W - 312, 10, 300, 74, { fill: '#5a2140', r: 14, lw: 3 });
-        D.text(ctx, STAGES[this.stage].name, TT.W - 300, 32, { size: 16, maxWidth: 220 });
-        D.text(ctx, `${this.stage + 1}/3`, TT.W - 24, 32, { size: 16, align: 'right', color: '#ffd23f' });
-        D.bar(ctx, TT.W - 300, 48, 276, 18, this.boss.hp / this.boss.max, { color: '#a35cff' });
+        pane(TT.R - 320, 306, '#ff4fa3', true);
+        D.text(ctx, STAGES[this.stage].name, TT.R - 298, Y + 24, { size: 18, maxWidth: 220 });
+        D.text(ctx, `${this.stage + 1}/3`, TT.R - 34, Y + 24, { size: 20, align: 'right', color: '#ffd23f', display: true });
+        D.bar(ctx, TT.R - 296, Y + 44, 264, 22, this.boss.hp / this.boss.max, { color: '#b45aff' });
       }
       // kombó, pont, szupermérő
-      D.panel(ctx, TT.W / 2 - 120, 10, 240, 74, { fill: 'rgba(27,17,64,0.9)', r: 14, lw: 3 });
-      D.text(ctx, `Kombó: ${this.combo}`, TT.W / 2, 30, { size: 20, align: 'center', color: this.combo >= 10 ? '#ffd23f' : '#ffffff' });
-      D.text(ctx, `Pont: ${this.score}`, TT.W / 2, 52, { size: 14, align: 'center', color: '#c8b8f0' });
-      D.bar(ctx, TT.W / 2 - 100, 64, 200, 10, this.superM / 100, { color: this.superM >= 100 ? '#ffd23f' : '#c06bff' });
+      const M = TT.W / 2, hot = this.combo >= 10;
+      D.text(ctx, `×${this.combo}`, M, Y + 24, { size: 34 + Math.min(12, this.combo * 0.5), align: 'center', color: hot ? '#ffd23f' : '#ffffff', display: true, lw: 8 });
+      D.text(ctx, `KOMBÓ · ${U.fmt(this.score)} pont`, M, Y + 54, { size: 14, align: 'center', color: '#e0d4ff' });
+      D.bar(ctx, M - 100, Y + 68, 200, 12, this.superM / 100, { color: this.superM >= 100 ? '#ffd23f' : '#ff4fd8' });
       if (this.me() && this.boss) {
         const m1 = TT.matchMult(this.me().fig, this.boss.fig);
-        if (Math.abs(m1 - 1) > 0.001) D.text(ctx, (m1 > 1 ? 'Előny ' : 'Hátrány ') + (m1 > 1 ? '+' : '−') + Math.round(Math.abs(m1 - 1) * 100) + '%', 162, 100, { size: 14, align: 'center', color: m1 > 1 ? '#7bff6b' : '#ff8a80' });
+        if (Math.abs(m1 - 1) > 0.001) D.tag(ctx, (m1 > 1 ? 'Előny +' : 'Hátrány −') + Math.round(Math.abs(m1 - 1) * 100) + '%', TT.L + 100, Y + 106, { size: 14, color: m1 > 1 ? '#7bff6b' : '#ff8a80' });
       }
     },
   };
+
+  TT.use3d(scene, (G) => {
+    const V = new G.ArenaView({ key: 'mind', orbit: 0.08, blur: 0.3, cam: { y: 2.0, pitch: 0.1, dist: 10.4 } });
+    const F = V.A.vfx;
+    V.ex = () => Math.min(4.9, 3.05 * (TT.VW / TT.VH) - 1.05) * 0.86;
+    // koppintás helye → a figurák síkja
+    V.strike = (mine, px, py, big) => {
+      const b = V.at((mine ? 1 : -1) * V.ex(), 1.2, 0.5), c = mine ? '#7fd8ff' : '#ff4a6a';
+      if (mine && px != null && F.beam) {
+        const o = V.at((px - 480) / 88, 2 - (py - 270) / 88, 0.8);
+        F.beam(o, b, c, big ? 0.4 : 0.16, big ? 0.4 : 0.22);
+      }
+      F.flashDisc(b.x, b.y, b.z, c, big ? 2 : 1.1);
+      F.emit({ x: b.x, y: b.y, z: b.z, n: big ? 36 : 12, f: 'spark', colors: [c, '#ffffff'], speed: big ? 8 : 5, life: 0.45, size: 0.4, stretch: 0.45, drag: 2 });
+      TT.shake(mine ? (big ? 8 : 2) : 8, 0.2);
+      if (big) G.punch(1.2);
+    };
+    V.ko = () => {
+      const b = V.at(V.ex(), 1.2, 0);
+      G.flash(0.7);
+      G.punch(1.6);
+      F.wave(b.x, b.y, b.z, '#c07aff', 7, { flat: false, face: true, life: 0.8 });
+      F.emit({ x: b.x, y: b.y, z: b.z, n: 60, f: 'shard', add: false, colors: ['#d8c8ff', '#9a6aff', '#ffffff'], speed: 8, grav: 7, life: 1.5, size: 0.4, size1: 0.25, spin: 9 });
+    };
+    V.tick0 = () => {
+      const am = V.A.ambient;
+      if (am && Math.random() < 0.12) F.emit({ x: (Math.random() - 0.5) * 14, y: Math.random() * 5, z: -4 + Math.random() * 5, f: am.f, colors: am.colors, up: am.up, life: 2, size: 0.2, speed: 0.2 });
+    };
+    V.onFrame = V.tick0;
+    return V;
+  }, function (V) {
+    const me = this.me(), X = V.ex();
+    if (me) {
+      const a = V.actor('me', me.id, { h: 2.1, paint: TT.paintOf(me.id), rimC: '#a8d8ff' });
+      V.put(a, -X, 0, Math.PI / 2 - 0.65);
+      const c = this.act3, f = this.foe3;
+      a.setAnim(this.state === 'over' && this.team.every((m) => m.hp <= 0) ? { name: 'ko' } : f && f.t < 0.4 ? { name: 'hurt', t: f.t } : c && c.t < 0.55 ? { name: 'ability', slot: c.big ? 'super' : 0, p: 0.3 + c.t / 0.55 * 0.7 } : { name: 'idle' });
+      a.flash = f && f.t < 0.12 ? 0.8 : 0;
+    } else V.drop('me');
+    if (this.boss) {
+      const b = V.actor('foe', this.boss.who, { h: this.boss.who === 'trigon' ? 2.7 : 2.15, rimC: '#ff8ac8' });
+      V.put(b, X, 0, -Math.PI / 2 + 0.65);
+      const c = this.act3, f = this.foe3;
+      b.setAnim(this.boss.hp <= 0 ? { name: 'ko' } : f && f.t < 0.6 ? { name: 'ability', slot: 0, p: 0.3 + f.t / 0.6 * 0.7 } : c && c.t < 0.35 ? { name: 'hurt', t: c.t } : { name: 'idle' });
+      b.flash = c && c.t < 0.1 ? 0.6 : 0;
+    } else V.drop('foe');
+  });
 
   TT.register('mirror', scene);
 })(window.TT);

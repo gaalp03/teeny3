@@ -110,7 +110,7 @@
     TT.ui.push({
       update() {
         const I = TT.input;
-        if (I.hit('back') || I.hit('ok') || I.tapIn(x + w - 54, y + 10, 44, 44) || I.tapIn(x + w / 2 - 90, y + h - 62, 180, 48)) {
+        if (I.hit('back') || I.hit('ok') || I.tapIn(x + w - 74, y, 74, 70) || I.tapIn(x + w / 2 - 90, y + h - 62, 180, 48)) {
           TT.audio.sfx('back');
           this.close();
         }
@@ -119,12 +119,11 @@
         const now = new Date();
         const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
         ctx.save();
-        ctx.fillStyle = 'rgba(10,5,25,0.6)';
-        ctx.fillRect(0, 0, TT.W, TT.H);
-        D.panel(ctx, x, y, w, h, { fill: '#2b1e5c', r: 18, lw: 4 });
-        D.text(ctx, 'Napi küldetések', x + 24, y + 34, { size: 28, color: '#9be7ff' });
+        D.fill(ctx, 'rgba(8,3,28,0.62)');
+        D.panel(ctx, x, y, w, h, { fill: '#2b1f70', r: 18, lw: 4 });
+        D.text(ctx, 'Napi küldetések', x + 24, y + 34, { size: 30, color: '#9be7ff', display: true });
         D.text(ctx, 'Új feladatok: ' + U.timeStr((mid - now) / 1000) + ' múlva', x + 26, y + 62, { size: 14, color: '#c8b8f0', lw: 2.5 });
-        D.button(ctx, x + w - 54, y + 10, 44, 44, '×', { color: '#e84545', size: 26 });
+        D.button(ctx, x + w - 66, y + 8, 54, 54, '×', { color: '#e8354d', size: 32 });
         qs.list.forEach((e, i) => {
           const { q, n } = TT.questProgress(e);
           const ry = y + 80 + i * 68;

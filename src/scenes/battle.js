@@ -645,7 +645,7 @@
           }
           if (this.p.tutorial && f.side === 1 && !this.tipsShown.block) {
             this.tipsShown.block = true;
-            this.showTip('VÉDEKEZZ! Tartsd lenyomva a BLOKK gombot (Szóköz). Ha a kör zöld, amikor becsapódik: TÖKÉLETES blokk!', 7);
+            this.showTip(`VÉDEKEZZ! Tartsd lenyomva a BLOKK gombot${TT.input.isTouch() ? '' : ' (Szóköz)'}. Ha a kör zöld, amikor becsapódik: TÖKÉLETES blokk!`, 7);
             TT.slowmo(0.3, 1.2);
           }
           break;
@@ -2041,19 +2041,23 @@
     // arckép ferde keretben
     portrait(ctx, f, x, y, s, o) {
       o = o || {};
-      const k = s * 0.16;
-      const T = TT.TYPES[f.fig.type];
+      const T = TT.TYPES[f.fig.type], ln = s > 50 ? 4 : 2.5, r = s * 0.2;
       ctx.save();
-      D.skew(ctx, x - 2, y - 2, s + 4, s + 4, k, 6);
-      ctx.fillStyle = o.edge || TT.RARITY[f.fig.rarity].ring;
+      D.rr(ctx, x - ln, y - ln, s + ln * 2, s + ln * 2 + (s > 50 ? 4 : 0), r + ln);
+      ctx.fillStyle = D.INK;
       ctx.fill();
-      D.skew(ctx, x + 1, y + 1, s - 2, s - 2, k, 5);
-      const g = ctx.createLinearGradient(x, y, x, y + s);
-      g.addColorStop(0, U.shade(T.color, 0.15));
-      g.addColorStop(1, U.shade(T.color, -0.5));
-      ctx.fillStyle = g;
+      D.rr(ctx, x, y, s, s, r);
+      ctx.fillStyle = o.edge || T.color;
       ctx.fill();
       ctx.clip();
+      // ritkaság: kemény szélű sarokcsík
+      ctx.fillStyle = TT.RARITY[f.fig.rarity].color;
+      ctx.beginPath();
+      ctx.moveTo(x, y + s * 0.72);
+      ctx.lineTo(x + s, y + s * 0.5);
+      ctx.lineTo(x + s, y + s);
+      ctx.lineTo(x, y + s);
+      ctx.fill();
       if (!f.alive) ctx.filter = 'grayscale(1)';
       const img = TT.art.figureCanvas(f.id, 160, { pedestal: false, paint: f.side === 0 ? undefined : null });
       const z = s * 1.62;
@@ -2081,24 +2085,14 @@
         const bx = right ? x + 6 : x + h + 4, bw = w - h - 10;
         const col = right ? '#e8354d' : '#2f7dff';
         // lemez
-        ctx.save();
-        D.skew(ctx, right ? x : x + h * 0.4, y + 6, w - h * 0.4, h - 14, 14, 6);
-        const g = ctx.createLinearGradient(x, 0, x + w, 0);
-        g.addColorStop(right ? 1 : 0, U.rgba(U.shade(col, -0.35), 0.95));
-        g.addColorStop(right ? 0 : 1, 'rgba(20,12,58,0.88)');
-        ctx.fillStyle = g;
-        ctx.fill();
-        ctx.clip();
-        ctx.globalAlpha = 0.12;
-        ctx.drawImage(D.halftone(), right ? x + w - 200 : x, y, 200, 100);
-        ctx.restore();
+        D.card(ctx, right ? x : x + h * 0.4, y + 4, w - h * 0.4, h - 10, { fill: '#2b1f5c', band: col === '#e8354d' ? D.PAL.red : D.PAL.blue, bandH: 25, r: 11 });
         this.portrait(ctx, f, px + 2, y + 1, h - 4, { edge: f.phase2 ? '#ff2a2a' : undefined });
         D.typeIcon(ctx, f.fig.type, right ? px + h - 6 : px + 5, y + h - 9, 12);
         // név és szint
         const nx = right ? bx + bw - 8 : bx + 10;
-        D.text(ctx, f.fig.short, nx, y + 20, { size: 20, align: right ? 'right' : 'left', maxWidth: bw - 76, display: true });
-        D.text(ctx, String(f.lvl), right ? bx + 14 : bx + bw - 12, y + 20, { size: 20, align: right ? 'left' : 'right', color: '#ffd23f', display: true });
-        D.text(ctx, 'SZINT', right ? bx + 16 + D.measure(ctx, String(f.lvl), 20) + 4 : bx + bw - 14 - D.measure(ctx, String(f.lvl), 20) - 4, y + 21.5, { size: 11, align: right ? 'left' : 'right', color: '#cfc4ff', lw: 2.5 });
+        D.text(ctx, f.fig.short, nx, y + 17.5, { size: 20, align: right ? 'right' : 'left', maxWidth: bw - 76, display: true, stroke: false, color: right ? '#ffffff' : D.INK });
+        D.text(ctx, String(f.lvl), right ? bx + 14 : bx + bw - 12, y + 17.5, { size: 20, align: right ? 'left' : 'right', display: true, stroke: false, color: right ? '#ffffff' : D.INK });
+        D.text(ctx, 'SZINT', right ? bx + 16 + D.measure(ctx, String(f.lvl), 20) + 4 : bx + bw - 14 - D.measure(ctx, String(f.lvl), 20) - 4, y + 19, { size: 11, align: right ? 'left' : 'right', stroke: false, color: right ? '#ffffff' : D.INK });
         // élet
         const fr = f.hp / f.maxHp;
         const hpc = fr > 0.5 ? '#3fe06a' : fr > 0.25 ? '#ffc400' : '#ff3b45';
@@ -2108,26 +2102,29 @@
           ctx.translate(bx * 2 + bw, 0);
           ctx.scale(-1, 1);
         }
-        D.bar(ctx, bx + 2, y + 33, bw - 4, 19, fr, { color: hpc, ghost: f.ghost / f.maxHp, ghostColor: '#ffffff' });
+        D.bar(ctx, bx + 4, y + 35, bw - 12, 17, fr, { color: hpc, ghost: f.ghost / f.maxHp, ghostColor: '#ffffff' });
         // szuper és pajzs
         const full = f.superM >= 100;
-        D.bar(ctx, bx, y + 56, bw * 0.62, 9, f.superM / 100, { color: full ? '#ffd23f' : '#b45cff', stroke: full ? '#ffe9a0' : 'rgba(255,255,255,0.45)' });
-        D.bar(ctx, bx + bw * 0.62 + 6, y + 56, bw * 0.38 - 10, 9, f.guard / 100, { color: '#7fd4ff', stroke: 'rgba(255,255,255,0.45)' });
+        D.bar(ctx, bx + 4, y + 58, bw * 0.58, 7, f.superM / 100, { color: full ? '#ffd23f' : '#b45cff', stroke: full ? '#ffe9a0' : 'rgba(255,255,255,0.45)' });
+        D.bar(ctx, bx + bw * 0.62 + 6, y + 58, bw * 0.38 - 14, 7, f.guard / 100, { color: '#7fd4ff', stroke: 'rgba(255,255,255,0.45)' });
         ctx.restore();
         D.text(ctx, Math.ceil(f.hp) + ' / ' + f.maxHp, bx + bw / 2, y + 43.5, { size: 13, align: 'center', lw: 3 });
         // állapotok
         let sx = right ? x + w - h - 12 : x + h + 12;
         const chip = (lbl, color, left) => {
-          D.skew(ctx, sx - 18, y + h + 1, 36, 20, 5, 4);
-          ctx.fillStyle = 'rgba(12,6,38,0.85)';
+          D.rr(ctx, sx - 20, y + h + 1, 40, 23, 8);
+          ctx.fillStyle = D.INK;
+          ctx.fill();
+          D.rr(ctx, sx - 17.5, y + h + 3.5, 35, 18, 6);
+          ctx.fillStyle = '#5a4f80';
           ctx.fill();
           ctx.save();
           ctx.clip();
           ctx.fillStyle = color;
-          ctx.fillRect(sx - 18, y + h + 1 + 20 * (1 - left), 36, 20);
+          ctx.fillRect(sx - 18, y + h + 3 + 19 * (1 - left), 36, 19);
           ctx.restore();
           D.text(ctx, lbl, sx, y + h + 12, { size: 12, align: 'center', lw: 3 });
-          sx += right ? -39 : 39;
+          sx += right ? -43 : 43;
         };
         if (f.stun > 0) chip('KÁ', '#ffb400', 1);
         for (const k of Object.keys(f.status)) {
@@ -2141,16 +2138,10 @@
           const canSwap = s === 0 && bf.alive && side.swapCd <= 0 && this.state === 'fight';
           ctx.save();
           ctx.globalAlpha = bf.alive ? 1 : 0.55;
-          D.skew(ctx, B.x, B.y, B.w, B.h, 8, 5);
-          ctx.fillStyle = canSwap ? 'rgba(38,86,190,0.92)' : 'rgba(20,12,58,0.86)';
-          ctx.fill();
-          if (canSwap) {
-            ctx.lineWidth = 1.8;
-            ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-            ctx.stroke();
-          }
-          this.portrait(ctx, bf, B.x + 3, B.y + 2, 36);
-          D.text(ctx, bf.fig.short, B.x + 46, B.y + 13, { size: 13, maxWidth: 66 });
+          D.card(ctx, B.x, B.y, B.w, B.h - 3, { fill: canSwap ? D.PAL.cream : '#4a4170', r: 9, lip: canSwap ? 4 : 2, line: 3 });
+          const bi = canSwap ? D.INK : '#ffffff';
+          this.portrait(ctx, bf, B.x + 4, B.y + 3, 31);
+          D.text(ctx, bf.fig.short, B.x + 44, B.y + 12, { size: 14, maxWidth: B.w - 50, stroke: false, color: bi });
           D.bar(ctx, B.x + 44, B.y + 23, B.w - 54, 9, bf.hp / bf.maxHp, { color: bf.hp / bf.maxHp > 0.35 ? '#3fe06a' : '#ff5a45', stroke: 'rgba(255,255,255,0.5)' });
           ctx.restore();
           if (!bf.alive) D.text(ctx, 'K.O.', B.x + 80, B.y + 27, { size: 16, align: 'center', color: '#ff5a5a', display: true });
@@ -2180,7 +2171,7 @@
             if (!TT.input.isTouch()) D.keycap(ctx, k === 0 ? 'Q' : 'E', B.x + B.w - 8, B.y + 4, { size: 11 });
             if (side.swapCd > 0 && bf.alive) {
               ctx.save();
-              D.skew(ctx, B.x, B.y, B.w, B.h, 8, 5);
+              D.rr(ctx, B.x, B.y, B.w, B.h - 3, 9);
               ctx.clip();
               ctx.fillStyle = 'rgba(8,3,28,0.6)';
               ctx.fillRect(B.x, B.y, B.w * (side.swapCd / SWAP_CD), B.h);
@@ -2190,8 +2181,8 @@
         });
       }
       if (this.state === 'fight') {
-        D.button(ctx, L.speed.x, L.speed.y, L.speed.w, L.speed.h, this.speed > 1 ? '×1.6' : '×1', { color: this.speed > 1 ? '#ff9a1f' : '#3a2f86', size: 18 });
-        if (!this.p.tutorial) D.button(ctx, L.auto.x, L.auto.y, L.auto.w, L.auto.h, 'AUTO', { color: this.auto ? '#1fbf55' : '#3a2f86', size: 18, glow: this.auto });
+        D.button(ctx, L.speed.x, L.speed.y, L.speed.w, L.speed.h, this.speed > 1 ? '×1.6' : '×1', { color: this.speed > 1 ? 'gold' : 'cream', size: 19 });
+        if (!this.p.tutorial) D.button(ctx, L.auto.x, L.auto.y, L.auto.w, L.auto.h, 'AUTO', { color: this.auto ? 'green' : 'cream', size: 19, icon: false });
       }
       // ki kit kontráz most: élő jelző a felső gombok alatt (koppintásra a teljes táblázat)
       const me = c.act(0), foe = c.act(1);
@@ -2199,19 +2190,13 @@
         const m1 = TT.matchMult(me.fig, foe.fig), m2 = TT.matchMult(foe.fig, me.fig);
         const fmt = (m) => (m > 1.001 ? '+' : m < 0.999 ? '−' : '±') + Math.round(Math.abs(m - 1) * 100) + '%';
         const cl = L.chart;
-        D.skew(ctx, cl.x, cl.y, cl.w, cl.h, 9, 5);
-        ctx.fillStyle = 'rgba(20,12,58,0.88)';
-        ctx.fill();
-        D.text(ctx, 'Te ' + fmt(m1), cl.x + 16, cl.y + cl.h / 2 + 1, { size: 15, color: m1 > 1.001 ? '#7bff6b' : m1 < 0.999 ? '#ff8a80' : '#ffffff' });
-        D.text(ctx, '?', cl.x + cl.w / 2, cl.y + cl.h / 2 + 1, { size: 18, align: 'center', color: '#ffd23f', display: true });
-        D.text(ctx, 'Ő ' + fmt(m2), cl.x + cl.w - 16, cl.y + cl.h / 2 + 1, { size: 15, align: 'right', color: m2 > 1.001 ? '#ff8a80' : m2 < 0.999 ? '#7bff6b' : '#ffffff' });
+        D.card(ctx, cl.x, cl.y, cl.w, cl.h - 3, { fill: D.PAL.cream, r: 9, lip: 4, line: 3 });
+        const cc = (m, me2) => (m > 1.001 ? (me2 ? '#0a8a3a' : '#d0281a') : m < 0.999 ? (me2 ? '#d0281a' : '#0a8a3a') : D.INK);
+        D.text(ctx, 'Te ' + fmt(m1), cl.x + 12, cl.y + cl.h / 2 - 0.5, { size: 16, color: cc(m1, true), stroke: false });
+        D.icon(ctx, 'versus', cl.x + cl.w / 2, cl.y + cl.h / 2 - 1.5, 20, D.INK);
+        D.text(ctx, 'Ő ' + fmt(m2), cl.x + cl.w - 12, cl.y + cl.h / 2 - 0.5, { size: 16, align: 'right', color: cc(m2, false), stroke: false });
       }
-      D.button(ctx, L.pause.x, L.pause.y, L.pause.w, L.pause.h, '', { color: '#3a2f86' });
-      ctx.fillStyle = '#ffffff';
-      for (const o of [-9, 3]) {
-        D.skew(ctx, L.pause.x + L.pause.w / 2 + o, L.pause.y + 11, 7, 18, 2, 1);
-        ctx.fill();
-      }
+      D.button(ctx, L.pause.x, L.pause.y, L.pause.w, L.pause.h, '', { color: 'cream', icon: 'pause' });
       // kevés élet: lüktető vörös keret
       if (me && me.alive && me.hp / me.maxHp < 0.25 && this.state === 'fight') {
         const a = 0.22 + 0.16 * Math.sin(TT.time * 6);
@@ -2247,67 +2232,41 @@
         const lift = ready ? 5 * U.ease.outBack(this.cardPop[i]) : 0;
         ctx.save();
         ctx.translate(0, -lift);
-        D.skew(ctx, x - 2, y + 6 + lift, w + 4, h, k, 8);
-        ctx.fillStyle = 'rgba(8,3,28,0.5)';
-        ctx.fill();
-        if (ready && canAct) {
-          ctx.shadowColor = '#ffffff';
-          ctx.shadowBlur = 12 + Math.sin(TT.time * 6) * 5;
-        }
-        D.skew(ctx, x, y, w, h, k, 8);
-        ctx.fillStyle = '#1b1248';
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        const on = ready && canAct;
+        D.card(ctx, x, y, w, h - 5, { fill: ready ? D.PAL.cream : '#b9b0d0', sel: on, selColor: '#ffffff', r: 12, lip: 6, line: 4 });
         ctx.save();
+        D.rr(ctx, x, y, w, h - 5, 12);
         ctx.clip();
-        const fh = h * mv.c;
-        const g = ctx.createLinearGradient(x, y, x + w * 0.2, y + h);
-        g.addColorStop(0, U.shade(tcol, ready ? 0.12 : -0.25));
-        g.addColorStop(1, U.shade(tcol, ready ? -0.28 : -0.5));
-        ctx.fillStyle = g;
-        ctx.fillRect(x, y + h - fh, w, fh);
+        // töltés: a papír alulról színesedik ki
         if (!ready) {
-          ctx.fillStyle = 'rgba(255,255,255,0.75)';
-          ctx.fillRect(x, y + h - fh - 1.5, w, 2.5);
-        } else {
-          ctx.globalAlpha = 0.2;
-          ctx.drawImage(D.halftone(), x + w - 170, y, 170, 85);
-          ctx.globalAlpha = 1;
-          const t = ((TT.time * 0.55 + i * 0.2) % 1.8) - 0.3, sx = x + t * (w + 60);
-          ctx.beginPath();
-          ctx.moveTo(sx, y);
-          ctx.lineTo(sx + 26, y);
-          ctx.lineTo(sx + 6, y + h);
-          ctx.lineTo(sx - 20, y + h);
-          ctx.fillStyle = 'rgba(255,255,255,0.22)';
-          ctx.fill();
+          ctx.fillStyle = D.PAL.cream;
+          ctx.fillRect(x, y + (h - 5) * (1 - mv.c), w, h);
+          ctx.fillStyle = D.INK;
+          ctx.fillRect(x, y + (h - 5) * (1 - mv.c) - 1.5, w, 3);
         }
+        ctx.fillStyle = ready ? tcol : U.mix(tcol, '#b9b0d0', 0.45);
+        ctx.fillRect(x, y, w, 28);
+        ctx.fillStyle = D.INK;
+        ctx.fillRect(x, y + 28, w, 3);
         ctx.restore();
-        D.skew(ctx, x + 1.2, y + 1.2, w - 2.4, h - 2.4, k * 0.96, 7);
-        ctx.lineWidth = ready ? 3 : 1.6;
-        ctx.strokeStyle = ready ? '#ffffff' : 'rgba(255,255,255,0.3)';
-        ctx.stroke();
-        const al = ready ? 1 : 0.8;
-        ctx.globalAlpha = al;
-        D.text(ctx, m.name, x + 18, y + 20, { size: 17, maxWidth: w - (keys ? 50 : 30) });
+        D.text(ctx, m.name, x + 11, y + 15.5, { size: 17, maxWidth: w - (keys ? 40 : 20), color: '#ffffff', lw: 3.5, display: true });
         const info = m.kind === 'self' ? (m.heal ? 'Gyógyít' : m.shield ? 'Pajzs' : 'Erősít') : String(m.power) + (m.hits > 1 ? ' ×' + m.hits : '');
-        if (m.kind === 'self') D.text(ctx, info, x + 14, y + 44, { size: 16, color: '#8dffa6' });
-        else {
-          // ütés-ikon és a sebzés nagyban
-          D.star(ctx, x + 22, y + 43, 8.5, 4, 7, 0.2);
-          ctx.fillStyle = '#ffd23f';
-          ctx.fill();
-          D.text(ctx, info, x + 35, y + 44, { size: 20, color: '#ffe9a0', display: true });
+        if (m.kind === 'self') {
+          D.icon(ctx, m.shield ? 'shield' : 'plus', x + 21, y + 47, 20, '#0a8a3a');
+          D.text(ctx, info, x + 36, y + 48, { size: 18, color: '#0a8a3a', stroke: false, display: true });
+        } else {
+          D.icon(ctx, 'hurt', x + 21, y + 47, 21, D.PAL.red);
+          D.text(ctx, info, x + 36, y + 48, { size: 24, color: D.INK, stroke: false, display: true });
         }
         if (m.eff.length) {
           const e = m.eff[0];
-          D.text(ctx, TT.STATUS[e.s].name + (e.p < 1 ? ' ' + Math.round(e.p * 100) + '%' : ''), x + 11, y + 65, { size: 13, color: TT.STATUS[e.s].color, maxWidth: w - (m.charged ? 84 : 26) });
+          D.text(ctx, TT.STATUS[e.s].name + (e.p < 1 ? ' ' + Math.round(e.p * 100) + '%' : ''), x + 12, y + h - 18, { size: 13, color: '#5a4a78', stroke: false, maxWidth: w - (m.charged ? 78 : 24) });
         }
         if (m.charged) {
-          D.skew(ctx, x + w - 76, y + h - 24, 62, 18, 5, 4);
-          ctx.fillStyle = '#ffd23f';
+          D.rr(ctx, x + w - 62, y + h - 28, 54, 18, 6);
+          ctx.fillStyle = D.PAL.gold;
           ctx.fill();
-          D.text(ctx, 'TÖLTÉS ' + TT.CHARGE_T + 'mp', x + w - 45, y + h - 14.5, { size: 10, align: 'center', color: '#1d1433', stroke: false });
+          D.text(ctx, 'TÖLT ' + TT.CHARGE_T + 'mp', x + w - 35, y + h - 18.5, { size: 11, align: 'center', color: D.INK, stroke: false });
         }
         if (keys) D.keycap(ctx, String(i + 1), x + w - 15, y + 15, { size: 12 });
         ctx.restore();
@@ -2317,54 +2276,39 @@
       {
         const [cx, cy, r] = circ(L.sup);
         const full = f.superM >= 100;
-        ctx.save();
         if (full) {
+          // tele: forgó, tuskontúros csillagkoszorú
           ctx.save();
-          ctx.globalAlpha = 0.55;
-          ctx.translate(cx, cy);
-          ctx.rotate(TT.time * 0.9);
-          ctx.fillStyle = '#ffd23f';
-          for (let i = 0; i < 10; i++) {
-            ctx.rotate(Math.PI / 5);
-            ctx.beginPath();
-            ctx.moveTo(-6, r * 0.9);
-            ctx.lineTo(0, r * (1.35 + 0.12 * Math.sin(TT.time * 7 + i * 2)));
-            ctx.lineTo(6, r * 0.9);
-            ctx.fill();
-          }
+          D.star(ctx, cx, cy, r + 20 + Math.sin(TT.time * 7) * 3, r + 4, 14, TT.time * 0.9);
+          ctx.fillStyle = '#ffffff';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 8;
+          ctx.strokeStyle = D.INK;
+          ctx.stroke();
+          ctx.fill();
           ctx.restore();
-          ctx.shadowColor = '#ffb000';
-          ctx.shadowBlur = 20 + Math.sin(TT.time * 7) * 7;
         }
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fillStyle = '#1b1248';
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        D.roundButton(ctx, cx, cy, r, '', { color: full ? 'gold' : '#4a4470' });
         ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, 7);
         ctx.clip();
-        const lv = cy + r - 2 * r * (f.superM / 100);
-        const g = ctx.createLinearGradient(0, cy - r, 0, cy + r);
-        g.addColorStop(0, full ? '#ffe066' : '#d79bff');
-        g.addColorStop(1, full ? '#ff7a00' : '#6a22d8');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.moveTo(cx - r, cy + r);
-        for (let q = 0; q <= 8; q++) ctx.lineTo(cx - r + (q / 8) * r * 2, full ? cy - r : lv + Math.sin(TT.time * 4 + q * 1.1) * 2.5);
-        ctx.lineTo(cx + r, cy + r);
-        ctx.fill();
+        if (!full) {
+          const lv = cy + r - 2 * r * (f.superM / 100);
+          ctx.fillStyle = D.PAL.violet;
+          ctx.beginPath();
+          ctx.moveTo(cx - r, cy + r);
+          for (let q = 0; q <= 8; q++) ctx.lineTo(cx - r + (q / 8) * r * 2, lv + Math.sin(TT.time * 4 + q * 1.1) * 2.5);
+          ctx.lineTo(cx + r, cy + r);
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = D.INK;
+          ctx.stroke();
+          ctx.fill();
+        }
         ctx.restore();
-        ctx.beginPath();
-        ctx.arc(cx, cy, r - 1.5, 0, Math.PI * 2);
-        ctx.lineWidth = 3.5;
-        ctx.strokeStyle = full ? '#ffffff' : 'rgba(255,255,255,0.45)';
-        ctx.stroke();
-        ctx.restore();
-        D.star(ctx, cx, cy - 9, r * 0.36, r * 0.17, 5);
-        ctx.fillStyle = full ? '#ffffff' : 'rgba(255,255,255,0.55)';
-        ctx.fill();
-        D.text(ctx, 'SZUPER', cx, cy + r * 0.42, { size: 18, align: 'center', color: '#ffffff', display: true, lw: 4 });
-        if (full) D.tag(ctx, f.sup.name, U.clamp(cx, TT.L, TT.R - 110), cy - r - 20, { size: 14, color: '#ffe066' });
+        D.icon(ctx, 'star', cx, cy - 10, r * 0.78, full ? D.INK : '#ffffff');
+        D.text(ctx, 'SZUPER', cx, cy + r * 0.42, { size: 19, align: 'center', color: full ? D.INK : '#ffffff', stroke: !full, lw: 4, display: true });
+        if (full) D.tag(ctx, f.sup.name, U.clamp(cx, TT.L, TT.R - 110), cy - r - 32, { size: 15, color: '#ffc91f' });
         else D.text(ctx, Math.floor(f.superM) + '%', cx, cy + r * 0.76, { size: 12, align: 'center', color: '#e9d8ff', lw: 3 });
         if (keys) D.keycap(ctx, 'R', cx + r * 0.78, cy - r * 0.72, { size: 12 });
       }
@@ -2374,28 +2318,8 @@
         const left = this.itemLimit - this.itemsUsed;
         const total = Object.values(TT.save.items || {}).reduce((a, b) => a + b, 0);
         const on = left > 0 && total > 0;
-        D.roundButton(ctx, cx, cy, r, '', { color: on ? '#12a594' : '#4a4470' });
-        ctx.save();
-        ctx.globalAlpha = on ? 1 : 0.55;
-        ctx.translate(cx, cy - 3);
-        ctx.rotate(0.25);
-        ctx.scale(1.15, 1.15);
-        ctx.beginPath();
-        ctx.moveTo(0, -14);
-        ctx.lineTo(13, 10);
-        ctx.quadraticCurveTo(0, 15, -13, 10);
-        ctx.closePath();
-        ctx.fillStyle = '#ffcf6b';
-        ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = '#1d1433';
-        ctx.stroke();
-        ctx.fillStyle = '#e03131';
-        ctx.beginPath();
-        ctx.arc(-2, 2, 3, 0, Math.PI * 2);
-        ctx.arc(4, 6, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        D.roundButton(ctx, cx, cy, r, '', { color: on ? 'teal' : '#4a4470' });
+        D.icon(ctx, 'pizza', cx, cy + 1, r * 1.15, on ? D.INK : '#5d5774');
         D.text(ctx, 'KELLÉK', cx, cy + r + 9, { size: 13, align: 'center' });
         if (this.itemLimit) D.badge(ctx, cx + r * 0.75, cy - r * 0.7, String(left), { r: 11, color: on ? '#ff3d5a' : '#6a6490' });
         if (keys) D.keycap(ctx, 'F', cx - r * 0.8, cy - r * 0.75, { size: 11 });
@@ -2412,14 +2336,12 @@
           ctx.globalAlpha = hot ? 1 : 0.7 + 0.3 * Math.sin(TT.time * 18);
           ctx.lineWidth = hot ? 10 : 7;
           ctx.strokeStyle = hot ? '#5dff7a' : '#ffd23f';
-          ctx.shadowColor = ctx.strokeStyle;
-          ctx.shadowBlur = 18;
           ctx.beginPath();
           ctx.arc(cx, cy, r + 9, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         }
-        D.roundButton(ctx, cx, cy, r, '', { color: on ? '#1fbf55' : '#2f7dff', pressed: on });
+        D.roundButton(ctx, cx, cy, r, '', { color: on ? 'green' : 'blue', pressed: on });
         const oy = on ? 4 : 0;
         // a pajzs ereje körben
         ctx.save();
@@ -2435,25 +2357,9 @@
           ctx.strokeStyle = f.guard > 35 ? '#d6f3ff' : '#ff8a5a';
           ctx.stroke();
         }
-        ctx.translate(cx, cy - 7 + oy);
-        ctx.scale(1.35, 1.35);
-        ctx.beginPath();
-        ctx.moveTo(0, -16);
-        ctx.lineTo(15, -10);
-        ctx.quadraticCurveTo(14, 10, 0, 18);
-        ctx.quadraticCurveTo(-14, 10, -15, -10);
-        ctx.closePath();
-        ctx.fillStyle = '#ffffff';
-        ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(0, -16);
-        ctx.lineTo(15, -10);
-        ctx.quadraticCurveTo(14, 10, 0, 18);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(47,125,255,0.28)';
-        ctx.fill();
         ctx.restore();
-        D.text(ctx, 'BLOKK', cx, cy + r * 0.58 + oy, { size: 19, align: 'center', display: true, lw: 4 });
+        D.icon(ctx, 'shield', cx, cy - 8 + oy, r * 0.92, D.INK);
+        D.text(ctx, 'BLOKK', cx, cy + r * 0.56 + oy, { size: 20, align: 'center', display: true, color: D.INK, stroke: false });
         if (keys) D.keycap(ctx, 'Szóköz', cx, cy - r - 12, { size: 11 });
       }
     },
@@ -2465,15 +2371,7 @@
       ctx.globalAlpha = a;
       const lines = D.wrap(ctx, tp.text, 540, 19);
       const h = 26 + lines.length * 24, y = TT.TOP + 146 - (1 - a) * 16;
-      D.skew(ctx, TT.W / 2 - 304, y + 5, 608, h, 16, 8);
-      ctx.fillStyle = 'rgba(8,3,28,0.5)';
-      ctx.fill();
-      D.skew(ctx, TT.W / 2 - 304, y, 608, h, 16, 8);
-      ctx.fillStyle = '#ffd23f';
-      ctx.fill();
-      D.skew(ctx, TT.W / 2 - 298, y + 4, 600, h - 8, 15, 6);
-      ctx.fillStyle = '#fffbe9';
-      ctx.fill();
+      D.card(ctx, TT.W / 2 - 300, y, 600, h, { fill: '#fff8e8', side: D.PAL.gold, r: 13, lip: 6 });
       lines.forEach((l, i) => D.text(ctx, l, TT.W / 2, y + 25 + i * 24, { size: 19, align: 'center', color: '#1b1140', stroke: false }));
       ctx.restore();
     },
@@ -2496,21 +2394,7 @@
         ctx.save();
         ctx.translate(right ? off : -off, 0);
         const x0 = right ? R - w : L - 40;
-        const col = right ? '#e8354d' : '#2f7dff';
-        D.skew(ctx, x0 - (right ? 22 : -22), y + 12, w + 40, h, 40, 4);
-        ctx.fillStyle = right ? '#ffd23f' : '#ffffff';
-        ctx.fill();
-        D.skew(ctx, x0, y, w + 40, h, 40, 4);
-        const g = ctx.createLinearGradient(x0, y, x0 + w, y + h);
-        g.addColorStop(0, U.shade(col, right ? -0.3 : 0.1));
-        g.addColorStop(1, U.shade(col, right ? 0.08 : -0.3));
-        ctx.fillStyle = g;
-        ctx.fill();
-        ctx.save();
-        ctx.clip();
-        ctx.globalAlpha = 0.2;
-        ctx.drawImage(D.halftone(), right ? R - 440 : x0, y - 40, 440, 220);
-        ctx.restore();
+        D.card(ctx, x0, y, w + 40, h, { fill: right ? D.PAL.red : D.PAL.blue, r: 14, lip: 10, line: 6 });
         const c = this.c.sides[s];
         const name = right ? this.en.name.toUpperCase() : 'TITÁNOK';
         const tx = right ? R - 46 : L + 46;
@@ -2602,12 +2486,7 @@
       if (r.won) {
         const shown = Math.floor(r.coins * U.clamp((r.t - 0.3) / 0.8, 0, 1));
         const cw = D.measure(ctx, '+' + shown, 26) + 74;
-        D.skew(ctx, TT.W / 2 - cw / 2, T0 + 102, cw, 38, 11, 7);
-        ctx.fillStyle = 'rgba(20,12,58,0.92)';
-        ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = '#ffd23f';
-        ctx.stroke();
+        D.card(ctx, TT.W / 2 - cw / 2, T0 + 102, cw, 36, { fill: '#2b1f5c', r: 10, lip: 4 });
         D.coin(ctx, TT.W / 2 - cw / 2 + 28, T0 + 121, 13);
         D.text(ctx, '+' + shown, TT.W / 2 - cw / 2 + 50, T0 + 122, { size: 26, color: '#ffd23f', display: true });
       } else {
@@ -2624,21 +2503,13 @@
         const x = cx0 + i * (cw + gap), y = B0 - 146 + (1 - k1) * 60, h = 76;
         ctx.save();
         ctx.globalAlpha *= k1;
-        D.skew(ctx, x, y + 5, cw, h, 14, 8);
-        ctx.fillStyle = 'rgba(8,3,28,0.5)';
-        ctx.fill();
-        D.skew(ctx, x, y, cw, h, 14, 8);
-        const g = ctx.createLinearGradient(x, y, x + cw, y + h);
-        g.addColorStop(0, '#3a2a9a');
-        g.addColorStop(1, '#1b1248');
-        ctx.fillStyle = g;
-        ctx.fill();
-        this.portrait(ctx, { fig, id: row.id, side: 0, alive: true }, x + 8, y + 5, 66);
+        D.card(ctx, x, y, cw, h, { fill: '#fff8e8', r: 12, lip: 6 });
+        this.portrait(ctx, { fig, id: row.id, side: 0, alive: true }, x + 10, y + 9, 56);
         const k2 = U.clamp((r.t - 0.4 - i * 0.15) / 0.9, 0, 1);
         const showUp = row.ups > 0 && k2 >= 1;
-        D.text(ctx, fig.short, x + 88, y + 20, { size: 19, maxWidth: cw - 170 });
-        D.text(ctx, '+' + row.xp + ' XP', x + cw - 16, y + 20, { size: 16, align: 'right', color: '#7bff9b' });
-        D.text(ctx, 'Szint ' + (showUp ? row.after.lvl : row.before.lvl), x + 86, y + 42, { size: 15, color: '#ffd23f' });
+        D.text(ctx, fig.short, x + 84, y + 20, { size: 20, maxWidth: cw - 170, color: D.INK, stroke: false, display: true });
+        D.text(ctx, '+' + row.xp + ' XP', x + cw - 16, y + 20, { size: 16, align: 'right', color: '#0a8a3a', stroke: false });
+        D.text(ctx, 'Szint ' + (showUp ? row.after.lvl : row.before.lvl), x + 84, y + 42, { size: 15, color: '#6a5a8a', stroke: false });
         let frac;
         if (row.ups > 0) frac = k2 < 0.6 ? U.lerp(row.before.xp / TT.xpToNext(row.before.lvl), 1, k2 / 0.6) : (row.after.xp / TT.xpToNext(row.after.lvl)) * ((k2 - 0.6) / 0.4);
         else frac = U.lerp(row.before.xp / TT.xpToNext(row.before.lvl), row.after.xp / TT.xpToNext(row.after.lvl), k2);
@@ -2648,7 +2519,7 @@
           ctx.save();
           ctx.translate(x + cw - 66, y + 42);
           ctx.scale(p, p);
-          D.text(ctx, 'SZINTLÉPÉS!', 0, 0, { size: 15, align: 'center', color: '#7bff6b' });
+          D.text(ctx, 'SZINTLÉPÉS!', 0, 0, { size: 16, align: 'center', color: '#e0301c', stroke: false, display: true });
           ctx.restore();
         }
         ctx.restore();

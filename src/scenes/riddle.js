@@ -296,13 +296,19 @@
           ally.hp = Math.min(ally.maxHp, ally.hp + h);
           this.pop(ally, '+' + h, '#7bff6b');
           TT.audio.sfx('heal');
-          TT.fx.burst(this.px(ally.x), this.py(ally.y) - 20, 10, { colors: ['#7bff6b', '#ffffff'], shape: 'star', speed: 150, size: 6, life: 0.6, layer: 1 });
+          if (this.s3) this.s3.burst(ally.x, ally.y, 0.4, { n: 18, f: 'plus', colors: ['#7bff6b', '#ffffff'], r: 0.4, up: 1.4, life: 0.9, size: 0.3 });
+          else TT.fx.burst(this.px(ally.x), this.py(ally.y) - 20, 10, { colors: ['#7bff6b', '#ffffff'], shape: 'star', speed: 150, size: 6, life: 0.6, layer: 1 });
           src.live = 1;
         },
         update: () => true,
       };
     },
 
+    // mező közepe a képernyőn: a rajzolt változatban up képponttal, a 3D-ben h egységgel a mező fölött
+    spot(x, y, up, h) {
+      if (this.s3) return this.s3.project(x, y, h);
+      return { x: this.px(x), y: this.py(y) - up };
+    },
     px(x) {
       return X0 + (x + 0.5) * TW;
     },
@@ -310,7 +316,8 @@
       return Y0 + (y + 0.5) * TH + 12;
     },
     pop(p, text, color, size) {
-      this.fx.push({ x: this.px(p.vx), y: this.py(p.vy) - 60, text, color, size: size || 20, t: 0 });
+      const q = this.spot(p.vx, p.vy, 60, 1.25);
+      this.fx.push({ x: q.x, y: q.y, text, color, size: size || 20, t: 0 });
     },
 
     arrive(p) {
@@ -321,14 +328,16 @@
         p.flash = 0.3;
         this.pop(p, '−' + d, '#ff8a80');
         TT.audio.sfx('burn');
-        TT.fx.burst(this.px(p.x), this.py(p.y), 12, { colors: ['#e84545', '#ffb000'], shape: 'square', speed: 200, size: 6, life: 0.5, layer: 1 });
+        if (this.s3) this.s3.burst(p.x, p.y, 0.3, { n: 16, f: 'spark', colors: ['#ff4a4a', '#ffb000'], speed: 4, life: 0.5, size: 0.35, stretch: 0.3 });
+        else TT.fx.burst(this.px(p.x), this.py(p.y), 12, { colors: ['#e84545', '#ffb000'], shape: 'square', speed: 200, size: 6, life: 0.5, layer: 1 });
       } else if (tl.t === 'key' && p.side === 0 && !tl.got) {
         tl.got = true;
         this.keys++;
         TT.audio.sfx('found');
         TT.audio.sfx('coin');
         this.pop(p, `KULCS ${this.keys}/3`, '#ffd23f', 22);
-        TT.fx.burst(this.px(p.x), this.py(p.y) - 10, 18, { colors: ['#ffd23f', '#ffffff'], shape: 'star', speed: 240, size: 8, life: 0.8, layer: 1 });
+        if (this.s3) this.s3.burst(p.x, p.y, 0.5, { n: 30, f: 'star4', colors: ['#ffd23f', '#ffffff'], speed: 4.5, life: 0.9, size: 0.45, drag: 1.5 });
+        else TT.fx.burst(this.px(p.x), this.py(p.y) - 10, 18, { colors: ['#ffd23f', '#ffffff'], shape: 'star', speed: 240, size: 8, life: 0.8, layer: 1 });
         if (this.keys >= 3) {
           const boss = this.pieces.find((o) => o.boss);
           this.insert([
@@ -338,7 +347,8 @@
               this.shake = 0.5;
               TT.audio.sfx('guardbreak');
               TT.audio.sfx('thunder');
-              TT.fx.burst(this.px(boss.x), this.py(boss.y) - 30, 40, { colors: ['#7bff9b', '#ffffff', '#c08cff'], shape: 'star', speed: 380, size: 9, life: 1, layer: 1 });
+              if (this.s3) this.s3.burst(boss.x, boss.y, 0.7, { n: 60, f: 'shard', add: false, colors: ['#9be7ff', '#ffffff', '#c08cff'], speed: 7, grav: 6, life: 1.4, size: 0.35, size1: 0.2, spin: 8 });
+              else TT.fx.burst(this.px(boss.x), this.py(boss.y) - 30, 40, { colors: ['#7bff9b', '#ffffff', '#c08cff'], shape: 'star', speed: 380, size: 9, life: 1, layer: 1 });
               this.say('A RÉBUSZ-PAJZS LEESETT! Most megsebezheted!', '#7bff9b', 3.5);
               TT.audio.voice('dc_riddler', 'hurt', 0.8);
             }),
@@ -366,7 +376,8 @@
       const eff = m > 1.001 ? ' ▲' : m < 0.999 ? ' ▼' : '';
       this.pop(def, '−' + dmg + eff, m > 1.001 ? '#ffb000' : m < 0.999 ? '#b8c2cc' : '#ffffff', m > 1.001 ? 24 : 20);
       TT.audio.sfx(m > 1.001 ? 'crit' : 'hit');
-      TT.fx.burst(this.px(def.vx), this.py(def.vy) - 28, 10, { colors: [att.fig.type === 'mystic' ? '#c08cff' : '#ffd23f', '#ffffff'], shape: 'star', speed: 220, size: 6, life: 0.5, layer: 1 });
+      if (this.s3) this.s3.strike(att, def, man(att, def) > 1);
+      else TT.fx.burst(this.px(def.vx), this.py(def.vy) - 28, 10, { colors: [att.fig.type === 'mystic' ? '#c08cff' : '#ffd23f', '#ffffff'], shape: 'star', speed: 220, size: 6, life: 0.5, layer: 1 });
       if (def.hp <= 0) {
         def.alive = false;
         def.dying = 0.8;
@@ -704,14 +715,16 @@
     layoutMenu() {
       this.menu = new TT.ui.Menu();
       this.menu.set([
-        { id: 'end', x: 806, y: 440, w: 138, h: 54, label: 'Kör vége', size: 21, color: '#2ecc71', onClick: () => this.endTurnButton() },
-        { id: 'help', x: 760, y: 12, w: 90, h: 44, label: 'Súgó', size: 17, color: '#4a3a8c', onClick: () => this.showHelp(false) },
-        { id: 'quit', x: 858, y: 12, w: 90, h: 44, label: 'Kilép', size: 17, color: '#e84545', onClick: () => TT.ui.confirm('Kilépsz a toronyból? A harc elvész.', (ok) => ok && this.leave(), 'Kilépek', 'Maradok') },
+        { id: 'end', x: TT.R - 158, y: TT.BOT - 70, w: 142, h: 56, label: 'Kör vége', size: 21, color: '#2ecc71', onClick: () => this.endTurnButton() },
+        { id: 'help', x: TT.R - 206, y: TT.TOP + 12, w: 92, h: 44, label: 'Súgó', size: 17, color: '#4a3a8c', onClick: () => this.showHelp(false) },
+        { id: 'quit', x: TT.R - 106, y: TT.TOP + 12, w: 92, h: 44, label: 'Kilép', size: 17, color: '#e84545', onClick: () => TT.ui.confirm('Kilépsz a toronyból? A harc elvész.', (ok) => ok && this.leave(), 'Kilépek', 'Maradok') },
       ]);
+      this.vw = TT.VW;
     },
 
     update(dt) {
       this.t += dt;
+      if (this.vw !== TT.VW) this.layoutMenu();
       this.shake = Math.max(0, this.shake - dt);
       this.shieldFlash = Math.max(0, this.shieldFlash - dt);
       this.msgT = Math.max(0, this.msgT - dt);
@@ -758,6 +771,11 @@
           return;
         }
       }
+      if (this.s3) {
+        const h = this.s3.pick(x, y);
+        if (h) this.tapTile(h.c, h.r);
+        return;
+      }
       if (x < X0 || y < Y0 || x >= X0 + COLS * TW || y >= Y0 + ROWS * TH) return;
       this.tapTile(Math.floor((x - X0) / TW), Math.floor((y - Y0) / TH));
     },
@@ -766,8 +784,8 @@
       const out = [];
       const mine = this.pieces.filter((p) => p.side === 0);
       const foes = this.pieces.filter((p) => p.side === 1);
-      mine.forEach((p, i) => out.push({ p, x: 8, y: 114 + i * 104, w: 135, h: 98 }));
-      foes.forEach((p, i) => out.push({ p, x: 817, y: 114 + i * 78, w: 135, h: 72 }));
+      mine.forEach((p, i) => out.push({ p, x: TT.L + 12, y: 106 + i * 104, w: 146, h: 96 }));
+      foes.forEach((p, i) => out.push({ p, x: TT.R - 158, y: 92 + i * 86, w: 146, h: 80 }));
       return out;
     },
 
@@ -777,8 +795,7 @@
       g.addColorStop(0, '#0f0a26');
       g.addColorStop(0.5, '#1d2a3f');
       g.addColorStop(1, '#0e2a24');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, TT.W, TT.H);
+      D.fill(ctx, g);
       // lebegő kérdőjelek
       for (let i = 0; i < 16; i++) {
         const x = ((i * 173 + this.t * (10 + (i % 4) * 5)) % (TT.W + 80)) - 40;
@@ -1019,83 +1036,111 @@
 
     drawCards(ctx) {
       for (const c of this.cardRects()) {
-        const p = c.p;
-        const sel = p === this.info;
+        const p = c.p, sel = p === this.info, mine = p.side === 0;
+        const col = mine ? '#2f7dff' : p.boss ? '#a83cf0' : '#e8203a';
         ctx.save();
-        ctx.globalAlpha = p.alive ? 1 : 0.4;
-        D.panel(ctx, c.x, c.y, c.w, c.h, { fill: p.side === 0 ? '#1f3a7a' : '#5a2140', r: 12, lw: sel ? 4 : 3, stroke: sel ? '#ffd23f' : '#120a2c', shadow: false });
-        ctx.drawImage(TT.art.figureCanvas(p.id, 96, { pedestal: false, paint: p.side === 0 ? undefined : null }), c.x + 2, c.y + (c.h > 90 ? 4 : 0), c.h > 90 ? 60 : 54, c.h > 90 ? 60 : 54);
-        D.text(ctx, p.fig.short, c.x + c.w - 8, c.y + 14, { size: 14, align: 'right', maxWidth: c.w - 66, lw: 3 });
-        D.typeIcon(ctx, p.fig.type, c.x + c.w - 16, c.y + 36, 9);
-        D.text(ctx, 'Sz.' + p.lvl, c.x + c.w - 30, c.y + 36, { size: 12, align: 'right', color: '#ffd23f', lw: 3 });
+        ctx.globalAlpha = p.alive ? 1 : 0.45;
+        D.card(ctx, c.x, c.y, c.w, c.h - 5, { fill: '#2b1f5c', band: col, bandH: 27, sel, selColor: '#ffc91f', r: 11 });
+        const s = c.h - 22;
+        ctx.drawImage(TT.art.figureCanvas(p.id, 128, { pedestal: false, paint: mine ? undefined : null }), c.x + 2, c.y - 4, s, s);
+        D.text(ctx, p.fig.short, c.x + c.w - 12, c.y + 17, { size: 15, align: 'right', maxWidth: c.w - 66 });
+        D.typeIcon(ctx, p.fig.type, c.x + c.w - 22, c.y + 40, 9);
+        D.text(ctx, 'Sz.' + p.lvl, c.x + c.w - 36, c.y + 40, { size: 13, align: 'right', color: '#ffd23f', lw: 3 });
         const f = Math.max(0, p.hp) / p.maxHp;
-        D.bar(ctx, c.x + 8, c.y + c.h - 22, c.w - 16, 11, f, { color: f > 0.5 ? '#4cd964' : f > 0.25 ? '#ffcc00' : '#ff3b30' });
-        D.text(ctx, Math.ceil(p.hp) + '/' + p.maxHp, c.x + c.w / 2, c.y + c.h - 16, { size: 10, align: 'center', lw: 2.5 });
-        if (!p.alive) D.text(ctx, 'K.O.', c.x + c.w / 2, c.y + 30, { size: 20, align: 'center', color: '#ff4f4f' });
+        D.bar(ctx, c.x + 12, c.y + c.h - 22, c.w - 24, 13, f, { color: f > 0.5 ? '#4cd964' : f > 0.25 ? '#ffcc00' : '#ff3b30' });
+        D.text(ctx, Math.ceil(p.hp) + '/' + p.maxHp, c.x + c.w / 2, c.y + c.h - 15, { size: 11, align: 'center', lw: 2.5 });
+        if (!p.alive) D.text(ctx, 'K.O.', c.x + c.w / 2, c.y + 36, { size: 28, align: 'center', color: '#ff4f4f', display: true });
         ctx.restore();
       }
     },
 
     drawInfo(ctx) {
-      D.panel(ctx, 12, 438, 780, 96, { fill: 'rgba(27,17,64,0.92)', r: 14, lw: 3 });
+      // alsó adatsáv
+      const x = TT.L + 14, w = TT.VW - 190, y = TT.BOT - 82, h = 70;
+      D.card(ctx, x, y, w, h, { fill: '#2b1f5c', side: '#28c9b4', r: 13, lip: 6 });
       const p = this.info && this.info.alive ? this.info : this.sel;
       if (p) {
-        ctx.drawImage(TT.art.figureCanvas(p.id, 96, { pedestal: false, paint: p.side === 0 ? undefined : null }), 18, 440, 70, 70);
-        D.text(ctx, p.fig.name + (p.boss ? ' (a főnök)' : ''), 96, 456, { size: 18, maxWidth: 360 });
-        D.typeIcon(ctx, p.fig.type, 104, 480, 9);
-        const R = rule(p);
-        D.text(ctx, `${TT.TYPES[p.fig.type].name} · ${TT.RARITY[p.fig.rarity].name} · Szint ${p.lvl}`, 120, 480, { size: 13, color: '#e8e2ff', lw: 3, maxWidth: 360 });
-        D.text(ctx, `Mozgás ${p.mov} · ${R.name}`, 96, 502, { size: 13, color: '#ffe9a0', lw: 3, maxWidth: 380 });
+        ctx.drawImage(TT.art.figureCanvas(p.id, 128, { pedestal: false, paint: p.side === 0 ? undefined : null }), x + 12, y - 22, 88, 88);
+        const tx = x + 110;
+        D.text(ctx, p.fig.name + (p.boss ? ' (a főnök)' : ''), tx, y + 17, { size: 19, maxWidth: 330, display: true });
+        D.typeIcon(ctx, p.fig.type, tx + 8, y + 38, 8);
+        D.text(ctx, `${TT.TYPES[p.fig.type].name} · ${TT.RARITY[p.fig.rarity].name} · Szint ${p.lvl}`, tx + 24, y + 38, { size: 13, color: '#e8e2ff', lw: 3, maxWidth: 320 });
+        D.text(ctx, `Mozgás ${p.mov} · ${rule(p).name}`, tx, y + 57, { size: 13, color: '#ffe9a0', lw: 3, maxWidth: 340 });
         // előny/hátrány az ellenfelekkel szemben
-        const foes = this.foes(p.side);
-        const rows = foes.slice(0, 4);
-        rows.forEach((o, i) => {
-          const m = TT.matchMult(p.fig, o.fig);
-          const mm = TT.matchMult(o.fig, p.fig);
-          const tx = 480 + (i % 2) * 150, ty = 456 + Math.floor(i / 2) * 22;
-          const txt = `${o.fig.short}: ${m > 1.001 ? '+' : m < 0.999 ? '−' : '±'}${Math.round(Math.abs(m - 1) * 100)}%`;
-          D.text(ctx, txt, tx, ty, { size: 12, color: m > 1.001 ? '#7bff6b' : m < 0.999 ? '#ff8a80' : '#ffffff', lw: 3, maxWidth: 146 });
-          if (mm > 1.001) D.text(ctx, 'veszélyes', tx, ty + 11, { size: 9, color: '#ff8a80', lw: 2.5 });
+        const x2 = tx + 356, cw = Math.min(170, (x + w - x2 - 10) / 2);
+        D.text(ctx, p.side === 0 ? 'ELLENÜK' : 'ELLENED', x2, y + 14, { size: 11, color: '#a89cd8', stroke: false });
+        this.foes(p.side).slice(0, 4).forEach((o, i) => {
+          const m = TT.matchMult(p.fig, o.fig), bad = TT.matchMult(o.fig, p.fig) > 1.001;
+          D.text(ctx, `${m > 1.001 ? '▲ +' : m < 0.999 ? '▼ −' : '● '}${Math.round(Math.abs(m - 1) * 100)}% ${o.fig.short}${bad ? ' ⚠' : ''}`, x2 + (i % 2) * cw, y + 34 + Math.floor(i / 2) * 21, { size: 13, color: m > 1.001 ? '#7bff6b' : m < 0.999 ? '#ff8a80' : '#ffffff', lw: 3, maxWidth: cw - 6 });
         });
-        D.text(ctx, p.side === 0 ? 'ellenük (te → ő):' : 'ellened (ő → te):', 480, 438 + 8, { size: 10, color: '#a89cd8', stroke: false });
-      } else D.text(ctx, 'Koppints egy figurára a részletekért.', 40, 486, { size: 15, color: '#c8b8f0', stroke: false });
+      } else D.text(ctx, 'Koppints egy figurára a részletekért.', x + 34, y + h / 2, { size: 17, color: '#d8ccff', stroke: false });
       // felső sáv: kör, kulcsok
-      D.panel(ctx, 12, 12, 360, 56, { fill: '#2b1e5c', r: 14, lw: 3 });
-      D.text(ctx, 'Rébusz Torony', 24, 30, { size: 19, color: '#ffd23f' });
-      D.text(ctx, this.board.name + ' · Kör ' + Math.min(this.round, ROUNDS) + '/' + ROUNDS, 24, 52, { size: 14, color: '#c8b8f0', lw: 3 });
+      D.banner(ctx, 'RÉBUSZ TORONY', TT.L + 134, TT.TOP + 34, { size: 25, color: '#12a86a' });
+      D.tag(ctx, this.board.name + ' · Kör ' + Math.min(this.round, ROUNDS) + '/' + ROUNDS, TT.L + 118, TT.TOP + 76, { size: 14 });
       for (let i = 0; i < 3; i++) {
-        const got = i < this.keys;
-        const cx = 300 + i * 26, cy = 40;
+        const got = i < this.keys, cx = TT.L + 286 + i * 32, cy = TT.TOP + 34;
         ctx.beginPath();
-        ctx.arc(cx, cy, 11, 0, Math.PI * 2);
-        ctx.fillStyle = got ? '#ffd23f' : 'rgba(255,255,255,0.12)';
+        ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+        ctx.fillStyle = got ? '#ffd23f' : 'rgba(18,10,52,0.7)';
         ctx.fill();
         ctx.lineWidth = 2.5;
-        ctx.strokeStyle = got ? INK : 'rgba(255,255,255,0.4)';
+        ctx.strokeStyle = got ? '#ffffff' : 'rgba(255,255,255,0.5)';
         ctx.stroke();
-        D.text(ctx, '?', cx, cy + 1, { size: 15, align: 'center', color: got ? INK : 'rgba(255,255,255,0.5)', stroke: false });
+        D.text(ctx, '?', cx, cy + 1, { size: 18, align: 'center', color: got ? INK : 'rgba(255,255,255,0.6)', stroke: false, display: true });
       }
       if (this.msgT > 0) {
-        // üzenetsáv a fejléc közepén (nem takarja a táblát)
+        // üzenetsáv felül, középen (nem takarja a táblát)
         ctx.save();
-        ctx.globalAlpha = Math.min(1, this.msgT);
-        D.panel(ctx, 380, 12, 372, 56, { fill: 'rgba(11,22,36,0.92)', grad: false, r: 12, lw: 2.5, shadow: false });
-        const lines = D.wrap(ctx, this.msg, 348, 15).slice(0, 2);
-        lines.forEach((l, i) => D.text(ctx, l, 566, 40 + (i - (lines.length - 1) / 2) * 20, { size: 15, align: 'center', color: this.msgColor || '#fff', lw: 3 }));
+        ctx.globalAlpha = Math.min(1, this.msgT * 2);
+        const x0 = TT.L + 380, x1 = TT.R - 218, mw = x1 - x0;
+        D.card(ctx, x0, TT.TOP + 10, mw, 44, { fill: '#fff3da', r: 10, lip: 4 });
+        const lines = D.wrap(ctx, this.msg, mw - 34, 15).slice(0, 2);
+        lines.forEach((l, i) => D.text(ctx, l, (x0 + x1) / 2, TT.TOP + 33 + (i - (lines.length - 1) / 2) * 18, { size: 15, align: 'center', color: D.INK, stroke: false }));
         ctx.restore();
       }
     },
 
+    // életerő-sávok és jelzések a 3D figurák fölött
+    drawTags(ctx) {
+      for (const p of this.pieces) {
+        if (!p.alive) continue;
+        const q = this.s3.project(p.vx, p.vy, p.boss ? 1.62 : 1.36), bw = 58, x = q.x - bw / 2, y = q.y - 6, f = p.hp / p.maxHp;
+        D.bar(ctx, x, y, bw, 10, f, { color: p.side === 0 ? (f > 0.5 ? '#4cd964' : f > 0.25 ? '#ffcc00' : '#ff3b30') : '#ff4a5a' });
+        D.typeIcon(ctx, p.fig.type, x - 9, y + 5, 8);
+        if (p.boss) D.text(ctx, 'RÉBUSZ', q.x, y - 10, { size: 14, align: 'center', color: '#d8a8ff', lw: 4, display: true });
+        if (p.side === 0 && this.state === 'player') {
+          if (p.acted) D.text(ctx, '✓', q.x + bw / 2 + 10, y + 5, { size: 18, align: 'center', color: '#7bff6b', lw: 4 });
+          else if (p === this.sel) {
+            const b = Math.sin(this.t * 7) * 4 - 12;
+            ctx.beginPath();
+            ctx.moveTo(q.x, y + b + 4);
+            ctx.lineTo(q.x - 9, y + b - 9);
+            ctx.lineTo(q.x + 9, y + b - 9);
+            ctx.closePath();
+            ctx.fillStyle = '#ffd23f';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+          }
+        }
+      }
+    },
+
     draw(ctx) {
+      if (this.s3) this.drawTags(ctx);
       ctx.save();
+      if (this.s3) this.shake = 0;
       if (this.shake > 0) ctx.translate(U.rand(-5, 5) * this.shake * 3, U.rand(-5, 5) * this.shake * 3);
-      this.drawBg(ctx);
-      this.drawTiles(ctx);
-      this.drawHighlights(ctx);
+      if (!this.s3) {
+        this.drawBg(ctx);
+        this.drawTiles(ctx);
+        this.drawHighlights(ctx);
+      }
       // mélység szerinti sorrend: falak és figurák
       const items = [];
-      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (this.tiles[r][c].t === 'wall') items.push({ y: r + 0.9, draw: () => this.drawWall(ctx, c, r) });
-      for (const p of this.pieces) if (p.alive || p.dying > 0) items.push({ y: p.vy + 0.55, draw: () => this.drawPiece(ctx, p) });
+      if (!this.s3) for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (this.tiles[r][c].t === 'wall') items.push({ y: r + 0.9, draw: () => this.drawWall(ctx, c, r) });
+      if (!this.s3) for (const p of this.pieces) if (p.alive || p.dying > 0) items.push({ y: p.vy + 0.55, draw: () => this.drawPiece(ctx, p) });
       items.sort((a, b) => a.y - b.y);
       for (const it of items) it.draw();
       // várható sebzés a támadható ellenfeleken
@@ -1104,8 +1149,13 @@
           const shield = t.boss && this.shielded();
           const d = Math.round(this.expDmg(this.sel, t));
           const m = TT.matchMult(this.sel.fig, t.fig);
-          const x = this.px(t.vx), y = this.py(t.vy) + 6;
-          D.panel(ctx, x - 30, y - 6, 60, 22, { fill: 'rgba(11,22,36,0.92)', r: 8, lw: 2, shadow: false, stroke: '#ff5a5a' });
+          const q = this.spot(t.vx, t.vy, -6, 0.1), x = q.x, y = q.y + (this.s3 ? 12 : 0);
+          D.skew(ctx, x - 34, y - 8, 68, 26, 6, 5);
+          ctx.fillStyle = 'rgba(18,6,34,0.92)';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#ff5a5a';
+          ctx.stroke();
           D.text(ctx, shield ? 'PAJZS' : '−' + d + (m > 1.001 ? ' ▲' : m < 0.999 ? ' ▼' : ''), x, y + 5, { size: 13, align: 'center', color: shield ? '#9be7ff' : m > 1.001 ? '#ffb000' : m < 0.999 ? '#b8c2d0' : '#ffffff', lw: 3 });
         }
       }
@@ -1122,6 +1172,13 @@
       TT.fx.draw(ctx, 1);
     },
   };
+
+  TT.use3d(scene, function (G) {
+    if (!this.tiles) return null;
+    const B = new G.Board(this.tiles);
+    B.src = this;
+    return B;
+  });
 
   TT.register('riddle', scene);
 })(window.TT);

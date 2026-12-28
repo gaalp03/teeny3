@@ -124,8 +124,8 @@
         update() {
           const I = TT.input;
           const rows = Math.ceil(list.length / cols);
-          const max = Math.max(0, rows * chh - (TT.H - y0 - 20));
-          if (I.hit('back') || I.hit('ok') || I.tapIn(TT.W - 70, 16, 54, 54)) {
+          const max = Math.max(0, rows * chh - (TT.BOT - y0 - 20));
+          if (I.hit('back') || I.hit('ok') || I.tapIn(TT.R - 74, TT.TOP + 10, 60, 60)) {
             TT.audio.sfx('back');
             this.close();
             return;
@@ -143,24 +143,22 @@
         },
         draw(ctx) {
           ctx.save();
-          const g = ctx.createLinearGradient(0, 0, 0, TT.H);
-          g.addColorStop(0, '#3a2414');
-          g.addColorStop(1, '#1e120a');
-          ctx.fillStyle = g;
-          ctx.fillRect(0, 0, TT.W, TT.H);
-          D.text(ctx, `Figuravitrin — ${Object.keys(own).length}/${list.length}`, 24, 44, { size: 32, color: '#ffd23f' });
-          D.button(ctx, TT.W - 70, 16, 54, 54, '×', { color: '#e84545', size: 30 });
+          D.backdrop(ctx, '#5a3418', '#1e0f08');
+          D.banner(ctx, `FIGURAVITRIN  ${Object.keys(own).length}/${list.length}`, TT.W / 2, TT.TOP + 40, { size: 32, color: '#c8782a' });
+          D.button(ctx, TT.R - 70, TT.TOP + 14, 52, 52, '×', { color: '#e8354d', size: 32 });
           ctx.beginPath();
-          ctx.rect(0, y0 - 10, TT.W, TT.H - y0 + 10);
+          ctx.rect(TT.L, y0 - 10, TT.VW, TT.BOT - y0 + 10);
           ctx.clip();
           list.forEach((f, i) => {
             const x = x0 + (i % cols) * cw, y = y0 + Math.floor(i / cols) * chh - scroll;
-            if (y > TT.H || y + chh < y0 - 20) return;
+            if (y > TT.BOT || y + chh < y0 - 20) return;
             if (i % cols === 0) {
-              ctx.fillStyle = '#7a4a2b';
-              ctx.fillRect(0, y + 92, TT.W, 12);
-              ctx.fillStyle = '#5a3418';
-              ctx.fillRect(0, y + 104, TT.W, 5);
+              ctx.fillStyle = '#b5763c';
+              ctx.fillRect(TT.L, y + 88, TT.VW, 14);
+              ctx.fillStyle = 'rgba(255,224,160,0.55)';
+              ctx.fillRect(TT.L, y + 88, TT.VW, 2);
+              ctx.fillStyle = '#6a3f1c';
+              ctx.fillRect(TT.L, y + 102, TT.VW, 6);
             }
             const has = own[f.id];
             ctx.drawImage(TT.art.figureCanvas(f.id, 96, { silhouette: !has }), x, y, 96, 96);
@@ -211,7 +209,7 @@
         mx = I.stick.x;
         my = I.stick.y;
       }
-      const aBtn = { x: TT.W - 110, y: TT.H - 110, r: 46 };
+      const aBtn = { x: TT.R - 92, y: TT.BOT - 92, r: 52 };
       for (const tp of I.taps) {
         if (tp.x < TT.W * 0.5 && !this.joy) this.joy = { id: tp.id, ox: tp.x, oy: tp.y, x: tp.x, y: tp.y };
       }
@@ -256,6 +254,40 @@
       if ((I.hit('ok') || aTap) && this.prompt && this.okCooldown <= 0) this.interact(this.prompt);
       // a Titánok a játékos felé fordulnak
       for (const n of this.npcs) if (U.dist(pl.x, pl.y, n.x, n.y) < 160) n.face = pl.x > n.x ? 1 : -1;
+    },
+
+    // 3D szoba: a szereplők képpont-helyeiből a színpad számol méterre
+    stage3d() {
+      if (!TT.g3 || !TT.g3.Interior || !TT.g3.enabled() || !this.pl) return null;
+      if (!this.s3) {
+        const S = this.s3 = new TT.g3.Interior('tower');
+        S.onSync = () => this.sync3d(S);
+        S.look.x = 0;
+      }
+      return this.s3.stage;
+    },
+    exit() {
+      if (this.s3) this.s3.dispose();
+      this.s3 = null;
+    },
+    sync3d(S) {
+      const HD = TT.g3.HEAD, pl = this.pl;
+      const list = this.npcs.map((n) => ({
+        key: n.who, id: n.who, x: n.x, y: n.y, h: n.who === 'silkie' ? 0.95 : 1.62, head: n.face * 0.5 - (n.x - 480) * 0.0008, hop: n.float ? 0.28 + Math.sin(this.t * 2) * 0.1 : 0,
+      }));
+      list.push({ key: 'bot', id: 'mintguard', x: 720, y: 462, head: -0.5, paint: 'silver' });
+      if (this.pet) {
+        const q = this.pet;
+        list.push({ key: 'pet', id: TT.PETS[q.key].id, x: q.x, y: q.y, h: 0.85, head: HD[q.dir], moving: q.moving, walk: q.walk });
+      }
+      list.push({ key: 'pl', id: 'robin', x: pl.x, y: pl.y, head: HD[pl.dir], moving: pl.moving, walk: pl.walk, paint: TT.paintOf('robin') });
+      S.sync(list);
+      S.focus = pl;
+    },
+    // a képpont-hely a képernyőn (feliratokhoz)
+    onScreen(x, y, h) {
+      const p = this.s3.project(x, y, h);
+      return { x: U.clamp(p.x, TT.L + 60, TT.R - 60), y: Math.max(TT.TOP + 80, p.y) };
     },
 
     drawRoom(ctx) {
@@ -363,6 +395,10 @@
     },
 
     draw(ctx) {
+      if (this.s3) {
+        this.drawHud(ctx);
+        return;
+      }
       this.drawRoom(ctx);
       const items = [];
       for (const n of this.npcs) {
@@ -404,21 +440,21 @@
       });
       items.sort((a, b) => a.y - b.y);
       for (const it of items) it.draw();
-      // felirat
-      D.panel(ctx, 12, 12, 250, 44, { fill: '#2b1e5c', r: 12, lw: 2.5 });
-      D.text(ctx, 'Titánok Tornya', 137, 35, { size: 22, align: 'center', color: '#ffd23f' });
+      this.drawHud(ctx);
+    },
+
+    drawHud(ctx) {
+      D.banner(ctx, 'TITÁNOK TORNYA', TT.L + 150, TT.TOP + 34, { size: 25, color: '#2f7dff' });
       // interakció jelzés
       const p = this.prompt;
+      const touch = TT.input.isTouch();
       if (p && !TT.ui.overlayActive()) {
-        const touch = TT.input.isTouch();
-        const w = D.measure(ctx, p.label, 16) + (touch ? 22 : 46);
-        const b = Math.sin(TT.time * 6) * 2;
-        D.panel(ctx, p.x - w / 2, p.y - 16 + b, w, 30, { fill: '#fdf6e3', r: 10, lw: 2.5, shadow: false });
-        if (!touch) D.keycap(ctx, 'E', p.x - w / 2 + 18, p.y - 1 + b, { size: 12, color: '#ffd23f' });
-        D.text(ctx, p.label, touch ? p.x : p.x + 12, p.y + b, { size: 16, align: 'center', color: '#1b1140', stroke: false });
+        const q = this.s3 ? (p.npc ? this.onScreen(p.npc.x, p.npc.y, p.npc.who === 'silkie' ? 1.25 : 2.05) : this.onScreen(p.x, p.y + 40, p.id === 'door' ? -0.35 : 1.5)) : p;
+        D.tag(ctx, p.label, q.x, q.y + Math.sin(TT.time * 6) * 2, { size: 17, key: touch ? null : 'E' });
       }
-      if (TT.input.isTouch()) {
-        D.roundButton(ctx, TT.W - 110, TT.H - 110, 46, 'A', { color: '#ff6b35', alpha: p ? 0.95 : 0.55, size: 34 });
+      if (touch) {
+        D.roundButton(ctx, TT.R - 92, TT.BOT - 92, 50, 'A', { color: '#ff5a2a', alpha: p ? 1 : 0.55, size: 36 });
+        if (this.joy) TT.drawJoy(ctx, this.joy);
       }
     },
   };
