@@ -111,6 +111,29 @@
     return out;
   }
 
+  // ---------- A nem használt figurák GPU-memóriája ----------
+  // Az adatok a memóriában maradnak, csak a videókártya felejti el a rég nem látott figurákat;
+  // ha újra kellenek, a three.js magától feltölti őket.
+  const pool = new Map(); // erőforrás → { refs, used, free }
+  let clock = 0;
+  function hold(key, free) {
+    let r = pool.get(key);
+    if (!r) pool.set(key, (r = { refs: 0, used: 0, free }));
+    r.refs++;
+    r.used = ++clock;
+    return r;
+  }
+  function trimPool() {
+    const max = (G.tier > 0 ? 30 : 18) * 2; // figuránként egy modell és egy textúracsomag
+    if (pool.size <= max) return;
+    const idle = [...pool.entries()].filter((e) => e[1].refs <= 0).sort((a, b) => a[1].used - b[1].used);
+    for (const [k, r] of idle.slice(0, pool.size - max)) {
+      r.free();
+      pool.delete(k);
+    }
+  }
+  G.poolSize = () => pool.size;
+
   const VP = `
     attribute vec4 aBi; attribute vec4 aBw;
     uniform highp sampler2D uAnim; uniform vec3 uA, uB; uniform float uX;
@@ -253,6 +276,16 @@
       const B = buildModel(model.data);
       const tx = texturesOf(this.id);
       this.B = B;
+      this.held = [
+        hold(B, () => {
+          for (const g of B.groups) g.geo.dispose();
+          B.anim.dispose();
+        }),
+        hold(tx, () => {
+          for (const t of Object.values(tx)) t.dispose();
+        }),
+      ];
+      trimPool();
       this.u.uAnim.value = B.anim;
       for (const g of B.groups) {
         const { mat, dep } = makeMaterial(this.u, g.tex ? tx[g.tex] : null, g.cutout, this.paint, env);
@@ -361,6 +394,8 @@
     }
 
     disposeMats() {
+      for (const r of this.held || []) r.refs--;
+      this.held = null;
       for (const m of this.mats || []) {
         if (this.flat && m.map) m.map.dispose();
         m.dispose();

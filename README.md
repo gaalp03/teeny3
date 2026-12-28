@@ -28,10 +28,12 @@ Gyűjts Teeny figurákat, harcolj 3v3 csapatcsatákban a Csatakupolában, és á
 - **Blokk-edzés** minijáték a Toronyban, **szezonális események** (Halloween, Karácsony)
 - **Aréna-sziget** a kezdő sziget mellett, az elejétől nyitva: 5 saját 3D pálya (Kalózhajó, Cukorkaország, Dínó-dzsungel, Holdbázis,
   Neon Játékterem), pályánként 3 meccs + főellenség, jutalomfigura és végtelen visszavágó (`TT.ARENAS`, `src/g3/arenas3.js`)
+- **Páros Parti**: két játékos egy telefonon (a főmenüből mentés nélkül is, vagy a városi Menüből); 10 osztott képernyős minijáték
+  több ujjas érintéssel, 3 vagy 5 csillagig, és a második játékos helyett a gép is játszhat (`src/scenes/party.js`)
 - **Tükörvilág** (ritmusalapú, koppintós harc) és **Rébusz Torony** (sakkszerű, körökre osztott taktikai harc: kulcsmezők, pajzsos főnök, okos ellenfél), mindkettő a térképen megjelölve
 - **Bejárható Titánok Tornya** figuravitrinnel, **Pizzafogó**, **Figura-memória** és **Titán-kvíz** minijáték, **Silkie-mellékküldetés**
 - **Menta-járőrök** és autók a városban, **valós napszak** (este besötétedik) és **időjárás** (eső, vihar villámlással)
-- **73 teljesítmény** (köztük a teljes sorozatokért járók), **profil és rekordok**, **napi küldetések** (3 feladat naponta, bónusszal), napi jutalom, **napi szerencsekerék**, automatikus harc és gyorsítás (×1.6) gyakorláshoz
+- **74 teljesítmény** (köztük a teljes sorozatokért járók), **profil és rekordok**, **napi küldetések** (3 feladat naponta, bónusszal), napi jutalom, **napi szerencsekerék**, automatikus harc és gyorsítás (×1.6) gyakorláshoz
 - **Vakdobozok** a boltban (Alap / Prémium / Legendás), duplikátumokból tapasztalat
 - Szintlépés (max. 30), edzés, pizzaparti, gyűjtői jutalmak
 - Szintetizált zene és hangok, magyar felület, mentés automatikusan, 3 nehézségi szint

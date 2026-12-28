@@ -212,7 +212,7 @@
     [/^(tovább|holnap)/i, 'next'], [/harc|visszavágó|támadás/i, 'fight'], [/beállít|nehézség|takarék/i, 'gear'], [/frissít/i, 'news'], [/betölt|beilleszt|fájl/i, 'load'], [/mentés|export/i, 'save'],
     [/csapatkód|másol/i, 'copy'], [/csapat|gyűjtemény|figurák/i, 'team'], [/^újra|pörgess? újra/i, 'again'], [/pörgesd|kerék/i, 'wheel'], [/érme|dobozok?$/i, 'coin'], [/^kész|^rendben|^igen/i, 'check'],
     [/súgó|segít/i, 'help'], [/festés|szín/i, 'brush'], [/^kép$/i, 'photo'], [/^nagy$/i, 'zoom'], [/^törl|^bezár/i, 'close'], [/kontráz/i, 'versus'], [/legerősebb|legjobb|szuper/i, 'star'], [/edzés|vizsga|óra/i, 'train'],
-    [/^rend:/i, 'sort'], [/^(mind|megvan|hiányzik)$/i, 'eye'], [/tánc|zene|szám|hang|szinkron/i, 'note'], [/sérülés/i, 'hurt'], [/kiesés/i, 'ko'], [/térkép/i, 'map'], [/pizza|büfé/i, 'pizza'],
+    [/^rend:/i, 'sort'], [/^(mind|megvan|hiányzik)$/i, 'eye'], [/^páros|játékos/i, 'team'], [/tánc|zene|szám|hang|szinkron/i, 'note'], [/sérülés/i, 'hurt'], [/kiesés/i, 'ko'], [/térkép/i, 'map'], [/pizza|büfé/i, 'pizza'],
     [/teljesítmény|jutalm|eredmény/i, 'cup'], [/küldetés|kör vége/i, 'flag'], [/zárva/i, 'lock'], [/profil|nevem|kiskedvenc/i, 'figure'], [/beszél|nézelőd/i, 'talk'], [/sorozat|doboz|vitrin/i, 'box'], [/kvíz|memória/i, 'help'],
   ];
   const autoMemo = {};

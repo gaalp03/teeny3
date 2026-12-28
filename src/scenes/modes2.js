@@ -1154,6 +1154,7 @@
       this.surge = 4.5;
       this.sur = 0;
       this.pr = [0, 0];
+      this.ease = 1; // önbeállító nehézség: vesztett húzás után gyengébb, győzelem után erősebb a sugara
       this.noCombo = true;
       this.off[0].x = -0.5;
       this.off[1].x = 0.5;
@@ -1199,7 +1200,8 @@
           this.power(0.5);
           TT.audio.beep(200 + (this.pos + 1) * 260, 0.06, { type: 'sawtooth', vol: 0.05 });
         });
-        this.pos -= dt * (0.2 + this.k * 0.26 - this.easy * 0.08);
+        // vesztésre állva kicsit lassabban csúszik, hogy vissza lehessen hozni
+        this.pos -= dt * (0.2 + this.k * 0.26 - this.easy * 0.08) * this.ease * (this.pos < 0 ? 1 + this.pos * 0.4 : 1);
         if (this.surge <= 0) {
           this.sur = 1.35;
           this.loose = 0;
@@ -1209,15 +1211,17 @@
       this.spark(dt);
       if (this.pos >= 1) {
         this.release();
-        this.strike(58, 2, { crit: true, wind: 0.05 });
+        this.strike(80, 2, { crit: true, wind: 0.05 });
         this.say('ÁTTÖRTÉL!', P.gold, null, null, 44);
         TT.shake(12, 0.4);
+        this.ease = Math.min(1.15, this.ease + 0.07);
         this.pos = -0.1;
       } else if (this.pos <= -1) {
         this.release();
         this.foeAct(38, 0.35);
         this.say('ÁTTÖRT RAJTAD!', '#ff8a80', null, null, 40);
-        this.pos = 0;
+        this.ease = Math.max(0.5, this.ease - 0.17);
+        this.pos = 0.12;
       }
       this.pos = U.clamp(this.pos, -1, 1);
     }

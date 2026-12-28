@@ -286,10 +286,13 @@
 
   // ---------- Közös anyag ----------
   // Minden makett-anyag ugyanazokat a „környezeti” uniformokat kapja (egy színpadhoz egy env tartozik)
+  let blank = null; // egyetlen közös üres textúra minden színhelynek
   K.makeEnv = function (o) {
     o = o || {};
-    const blank = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
-    blank.needsUpdate = true;
+    if (!blank) {
+      blank = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+      blank.needsUpdate = true;
+    }
     return Object.assign({
       uTime: { value: 0 }, uWind: { value: 1 }, uNight: { value: 0 }, uSnow: { value: 0 }, uWet: { value: 0 },
       uLm: { value: blank }, uLmS: { value: new T.Vector4(0, 0, 1, 1) }, uLmK: { value: 0 }, uAoK: { value: 0 },

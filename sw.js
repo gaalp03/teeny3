@@ -1,6 +1,6 @@
 'use strict';
 // Offline gyorsítótár: a játék internet nélkül is fut, ha egyszer betöltötted.
-const CACHE = 'tt3-0b2651ec88';
+const CACHE = 'tt3-de45b62975';
 const FILES = [
   "./",
   "index.html",
@@ -51,6 +51,7 @@ const FILES = [
   "src/scenes/mirror.js",
   "src/scenes/modes.js",
   "src/scenes/modes2.js",
+  "src/scenes/party.js",
   "src/scenes/pizzagame.js",
   "src/scenes/quiz.js",
   "src/scenes/riddle.js",

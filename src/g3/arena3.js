@@ -900,6 +900,7 @@
   G.disposeScene = function (s) {
     s.traverse((o) => {
       if (o.geometry && !o.userData.keep) o.geometry.dispose();
+      if (o.isLight && o.dispose) o.dispose(); // az árnyéktérkép is felszabadul
       const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
       for (const m of ms) {
         for (const k of ['map', 'emissiveMap']) if (m[k] && m[k].isCanvasTexture && m[k] !== K.glowTexture()) m[k].dispose();

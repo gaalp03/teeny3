@@ -2,8 +2,11 @@
 // Frissítések listája: NEM mondják el a karakterek; a „Frissítések” gombbal (főmenü, városi Menü) olvasható,
 // az új bejegyzéseket ÚJ jelzés mutatja. v: melyik verzióban jelent meg.
 (function (TT) {
-  TT.NEWS_VERSION = 86;
+  TT.NEWS_VERSION = 87;
   TT.NEWS = [
+    { v: 87, who: 'beastboy', text: 'KÉTSZEMÉLYES MÓD egy telefonon! A főmenü 2 játékos gombja (vagy a városi Menü) indítja a Páros Partit: tiéd a bal fél, a haverodé a jobb. Tíz pörgős minijáték van benne: koppintóverseny, villámpárbaj, pizzaeső, forró bomba és társaik. Aki előbb gyűjt 3 vagy 5 csillagot, az nyer. Ha nincs kivel, a gép is beszáll ellened.' },
+    { v: 87, who: 'cyborg', text: 'Simább játék: javítottunk egy hibát, ami miatt sok harc után egyre több memória fogyott, és belassulhatott a telefon. Az Aréna-szigeten a pályák közt is szebb a váltás.' },
+    { v: 87, who: 'starfire', text: 'A Sugárhúzás harcmód igazodik hozzád: ha párszor veszítesz, könnyebb lesz visszanyomni a sugarat. A Kalózhajó második meccse is barátságosabb a kezdőknek.' },
     { v: 86, who: 'robin', text: 'ÖT ÚJ HARCI PÁLYA, az elejétől nyitva! A Titánok Tornya mellett, a hídon túl vár az Aréna-sziget: Kalózhajó, Cukorkaország, Dínó-dzsungel, Holdbázis és Neon Játékterem. Pályánként 3 meccs és egy főellenség, a végén figura a jutalom. Ha megnyerted, bármikor visszavághatnak!' },
     { v: 86, who: 'cyborg', text: 'A Végtelen Aréna, a Túlélő Torna és a Heti kihívás meccsei mostantól körönként más pályán zajlanak.' },
     { v: 86, who: 'raven', text: 'Javítva: a Kincses kirakó harcban elfogyhattak a lépések, és megállt a játék. Most ilyenkor új kövek hullanak.' },

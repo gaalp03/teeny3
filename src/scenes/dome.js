@@ -122,6 +122,7 @@
       this.p = p;
       this.venue = p.venue || 'dome';
       this.t = 0;
+      this.veil = null;
       this.menu = new TT.ui.Menu();
       const cups = this.cups();
       const firstOpen = cups.findIndex((c) => c.id !== 'endless' && this.unlocked(c) && !TT.cupDone(c.id));
@@ -168,11 +169,8 @@
         onClick: () => {
           const bg = this.bgOf();
           this.sel = i;
-          // másik pálya: új 3D színpad
-          if (this.s3 && this.bgOf() !== bg) {
-            this.s3.dispose();
-            this.s3 = null;
-          }
+          // másik pálya: egy sötét pillanat alatt épül fel az új 3D színpad
+          if (this.s3 && this.bgOf() !== bg) this.veil = { n: 0, a: 1 };
           this.build();
         },
         draw: (ctx, b, focus) => this.drawCupCard(ctx, b, focus),
@@ -532,6 +530,17 @@
     draw(ctx) {
       const cups = this.cups(), c = cups[this.sel];
       if (!this.s3) TT.backdrop.draw(ctx, this.bgOf(), TT.time);
+      const vl = this.veil;
+      if (vl) {
+        ctx.fillStyle = `rgba(13,6,38,${vl.a})`;
+        ctx.fillRect(TT.L, TT.TOP, TT.VW, TT.VH);
+        if (++vl.n === 2 && this.s3) {
+          this.s3.dispose();
+          this.s3 = null;
+        }
+        if (vl.n > 4) vl.a -= 0.09;
+        if (vl.a <= 0) this.veil = null;
+      }
       const sh = ctx.createLinearGradient(TT.L, 0, TT.L + 420, 0);
       sh.addColorStop(0, 'rgba(8,3,28,0.7)');
       sh.addColorStop(1, 'rgba(8,3,28,0)');

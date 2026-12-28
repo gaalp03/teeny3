@@ -39,6 +39,8 @@
       y += this.hasSave ? 66 : 76;
       items.push({ id: 'set', x: bx - (g3 ? 11 : 0), y, w: 145, h: 44, label: 'Beállítások', size: 17, color: '#4a3bb0', onClick: () => TT.openSettings() });
       items.push({ id: 'imp', x: bx - (g3 ? 11 : 0) + 155, y, w: 145, h: 44, label: 'Mentés betöltése', size: 15, color: '#4a3bb0', onClick: () => this.importSave() });
+      // kétszemélyes mód: mentés nélkül is játszható
+      items.push({ id: 'party', x: TT.R - 210, y: TT.TOP + 70, w: 190, h: 54, label: '2 játékos', icon: 'team', size: 21, color: 'teal', glow: true, onClick: () => TT.go('party', {}) });
       items.push({ id: 'news', x: TT.R - 210, y: TT.TOP + 16, w: 190, h: 44, label: TT.newsPending() ? 'Frissítések (ÚJ!)' : 'Frissítések', size: 17, color: '#e0349a', glow: TT.newsPending(), onClick: () => TT.showNews(() => this.build()) });
       this.menu.set(items);
       this.vw = TT.VW;

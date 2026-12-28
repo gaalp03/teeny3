@@ -115,7 +115,7 @@
         { name: 'Matróz Larry', who: 'larry', team: [T('larry', 1)], ai: 0.1, coins: 60, modes: ['sling'],
           intro: [{ who: 'larry', text: 'Szia! Én vagyok a matróz! Vagy a kapitány? Mindegy, játsszunk ágyúgolyósat!' }],
           outro: [{ who: 'larry', text: 'Hihi! Elsüllyedtem! Még egyszer!' }] },
-        { name: 'Billy, a legénység', who: 'billy', team: [T('billy', 2), T('gizmo', 1)], ai: 0.15, coins: 80, modes: ['crank'],
+        { name: 'Billy, a legénység', who: 'billy', team: [T('billy', 2)], ai: 0.14, coins: 80, modes: ['crank'],
           intro: [{ who: 'billy', text: 'Az egész legénység én vagyok! Meg én! Meg még ő is én vagyok!' }],
           outro: [{ who: 'billy', text: 'Mind a tízen kikaptunk…' }] },
         { name: 'Kalóz Aqualad', who: 'aqualad_pirate', team: [T('seemore', 2), T('aqualad_pirate', 3)], ai: 0.22, coins: 100, modes: ['rhythm'],

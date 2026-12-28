@@ -48,6 +48,7 @@
     A('cup3', 'Gonoszverő', 'Nyerd meg a Gonosz Kupát.', 200, () => TT.cupDone('villain')),
     A('cup4', 'Kibontva!', 'Győzd le Mr. Mintet.', 500, () => TT.cupDone('mint')),
     A('cup5', 'Testvériség-törő', 'Nyerd meg a Testvériség Kupát.', 800, () => TT.cupDone('brotherhood')),
+    A('party1', 'Páros buli', 'Játsszatok végig egy Páros Partit ketten egy telefonon (vagy a gép ellen).', 150, (s) => !!(s.party && s.party.all >= 1)),
     A('arena1', 'Szárazföldi patkány', 'Nyerd meg a Kalózhajót az Aréna-szigeten.', 150, () => TT.cupDone('ar_ship')),
     A('arena5', 'Aréna-uralkodó', 'Nyerd meg az Aréna-sziget mind az öt pályáját.', 1500, () => TT.arenasDone() >= 5),
     A('trigon', 'Démonverő', 'Győzd le Trigont a Torony szigetén.', 1500, (s) => !!s.beaten.trigon),

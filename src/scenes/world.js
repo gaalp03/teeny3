@@ -1011,6 +1011,7 @@
           { label: TT.wheelReady() ? 'Szerencsekerék!' : 'Szerencsekerék', value: 'wheel', color: TT.wheelReady() ? '#ffb000' : undefined },
           { label: 'Térkép', value: 'map' },
           ...(TT.petOf(TT.save) || TT.save.pet === 'none' ? [{ label: 'Kiskedvenc', value: 'pet' }] : []),
+          { label: 'Páros Parti (2 játékos)', value: 'party', color: 'teal' },
           { label: 'Napi küldetések', value: 'quests' },
           { label: 'Teljesítmények', value: 'ach' },
           { label: 'Profil és rekordok', value: 'profile' },
@@ -1023,6 +1024,7 @@
       }, (v) => {
         if (v === 'team') TT.go('collection', { from: 'world' });
         else if (v === 'wheel') TT.go('wheel', { back: { x: this.pl.x / W.TS, y: this.pl.y / W.TS } });
+        else if (v === 'party') TT.go('party', { back: { x: this.pl.x / W.TS, y: this.pl.y / W.TS } });
         else if (v === 'map') this.toggleMap();
         else if (v === 'pet') this.choosePet();
         else if (v === 'save') {
