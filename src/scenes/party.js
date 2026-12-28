@@ -214,7 +214,7 @@
       else if (this.ph === 'wait' && this.early && this.fk.some((f) => f.on)) this.tap(1);
     }
     draw(ctx) {
-      const y = TT.TOP + 176, f = this.ph === 'wait' ? this.fk.filter((q) => q.on && this.pt - q.t < 0.55).pop() : null;
+      const y = TT.TOP + 190, f = this.ph === 'wait' ? this.fk.filter((q) => q.on && this.pt - q.t < 0.55).pop() : null;
       if (this.ph === 'go') {
         const k = 1 + Math.max(0, 0.25 - this.pt) * 2;
         ctx.save();
@@ -324,10 +324,7 @@
     begin() {
       const L = U.shuffle(PAIRS.slice()).slice(0, 9);
       this.ls = L.map(([a, b]) => ({ a, b, i: Math.floor(Math.random() * 9), fl: Math.random() < 0.5 }));
-      for (const q of this.ls) {
-        face(q.a);
-        face(q.b);
-      }
+      this.need = this.ls.flatMap((q) => [q.a, q.b]);
       this.at = [0, 0];
       this.pop = [0, 0];
       this.w = 1.8;
@@ -702,6 +699,7 @@
   class Count extends Game {
     begin() {
       this.sets = U.shuffle(CROWD.slice());
+      this.need = this.sets.slice(0, 5).flat();
       this.r = 0;
       this.next();
     }
@@ -955,7 +953,10 @@
     },
     setReady(s) {
       this.ready[s] = !this.ready[s];
-      if (this.ready[s]) sfx('ready');
+      if (this.ready[s]) {
+        sfx('ready');
+        face(this.fig[s]);
+      }
       this.build();
       if (this.ready[0] && this.ready[1]) this.start();
     },
@@ -975,6 +976,9 @@
       this.def = this.bag.shift();
       this.n++;
       this.g = null;
+      // a kör már a kártya alatt elkészül, a figuraképei egyesével, hogy az indulásnál ne akadjon meg
+      this.pre = new this.def.cls(this);
+      this.warm = [...new Set([...this.fig, ...(this.pre.need || [])])];
       this.ph = 'card';
       this.t = 0;
       this.build();
@@ -1027,13 +1031,14 @@
         if (this.t > 1) this.menu.update({ keys: false });
         if (this.t < 5 && Math.random() < dt * 9) TT.fx.burst(U.rand(TT.L, TT.R), TT.TOP - 8, 4, { colors: [P.gold, P.pink, P.teal, P.green, '#ffffff'], shape: 'square', speed: 200, size: 10, life: 2.2, angle: Math.PI / 2, spread: 0.9 });
       } else if (this.ph === 'card') {
+        if (this.t > 0.35 && this.warm.length) face(this.warm.pop());
         const c = 3 - Math.floor(this.t - 0.6);
         if (c !== this.cnt && c > 0 && c <= 3 && this.t > 0.6) sfx('countdown');
         this.cnt = c;
         if (this.t > 3.6) {
           this.ph = 'play';
           this.t = 0;
-          this.g = new this.def.cls(this);
+          this.g = this.pre;
           I.consumeTaps();
           sfx('go');
         }
