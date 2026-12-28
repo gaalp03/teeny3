@@ -606,7 +606,7 @@
       glass.position.set(0, 4.1, -8.5);
       A.scene.add(glass);
       // lassan forgó tükörszilánkok
-      const sm = new T.InstancedMesh(new T.TetrahedronGeometry(0.34).scale(0.7, 1.5, 0.16), new T.MeshStandardMaterial({ color: '#d8c8ff', roughness: 0.06, metalness: 0.75, emissive: '#4a2a90', emissiveIntensity: 0.5 }), 46);
+      const sm = new T.InstancedMesh(new T.ConeGeometry(0.3, 0.6, 3).scale(0.7, 1.5, 0.16), new T.MeshStandardMaterial({ color: '#d8c8ff', roughness: 0.06, metalness: 0.75, emissive: '#4a2a90', emissiveIntensity: 0.5 }), 46);
       const rnd = U.rng(77), sh = Array.from({ length: 46 }, () => ({ a: rnd() * 6.28, r: 5.5 + rnd() * 9, y: 0.5 + rnd() * 8, s: 0.5 + rnd() * 1.2, w: 0.3 + rnd() }));
       const o3 = new T.Object3D();
       sm.frustumCulled = false;
@@ -1100,7 +1100,9 @@
       const order = [side.active].concat(side.fighters.map((q, i) => i).filter((i) => i !== side.active));
       const k = order.indexOf(f.idx);
       const s = SLOT[k] || SLOT[2];
-      return [f.side === 0 ? s[0] : -s[0], s[1], k];
+      // harcmódban az aktív figura elmozdulhat a helyéről
+      const m = k === 0 && this.b.live && this.b.live(), q = m && m.off[f.side];
+      return [(f.side === 0 ? s[0] : -s[0]) + (q ? q.x : 0), s[1] + (q ? q.z : 0), k];
     }
     chest(f, k) {
       const o = this.f.get(f);
@@ -1208,6 +1210,8 @@
           }
           g.k = 5;
         }
+        const md = b.live && b.live();
+        if (md && md.cam && !(sc && sc.f.alive) && !(this.koF && this.koT < 0.9)) md.cam(g, act);
       }
       const e = dt ? 1 - Math.exp(-dt * g.k) : 1;
       for (const n of ['x', 'y', 'z', 'yaw', 'pitch', 'dist']) C[n] = U.lerp(C[n], g[n], e);
@@ -1359,7 +1363,8 @@
           }
           if (m.kind === 'beam') x -= s * 0.12;
         }
-      } else if (f.stun > 0) anim = { name: 'stun' };
+      } else if (f.pose) anim = f.pose;
+      else if (f.stun > 0) anim = { name: 'stun' };
       else if (f.hurtT > 0) anim = { name: 'hurt', t: 0.28 - f.hurtT };
       else if (over) {
         anim = { name: c.winner === f.side ? 'cheer' : 'stun' };
@@ -1368,6 +1373,11 @@
           y += Math.abs(Math.sin(this.t * 5 + f.idx * 1.3)) * 0.16;
         }
       } else if (active && f.enterT != null && f.enterT < 0.9) anim = { name: 'enter', t: f.enterT };
+      const md = active && b.live && b.live();
+      if (md && f.alive) {
+        y += md.off[f.side].y || 0;
+        if (f.headTo != null) head = f.headTo;
+      }
       if (f.kbT > 0 && f.alive && !a) {
         const q = 1 - f.kbT / 0.3;
         const push = q < 0.25 ? U.ease.outCubic(q / 0.25) : 1 - U.ease.inOutQuad((q - 0.25) / 0.75);

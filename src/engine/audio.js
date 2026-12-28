@@ -76,6 +76,10 @@
   };
 
   // ---------- Alap hangszerek ----------
+  // egyetlen hang (a harcmódok dallamaihoz)
+  A.beep = function (freq, dur, o) {
+    if (A.ctx && A.unlocked && TT.settings.sfx !== 0) tone(freq, dur, o);
+  };
   function tone(freq, dur, o) {
     o = o || {};
     const c = A.ctx;

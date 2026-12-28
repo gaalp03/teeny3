@@ -84,8 +84,30 @@
       return true;
     }
 
-    startAction(f, move, isSuper, slot) {
-      const a = { move, t: 0, windup: move.windup, hits: [], hi: 0, launched: false, isSuper, kind: move.kind, slot };
+    // Harcmódok (modes.js): azonnali támadás töltés nélkül. o: { at (mp az első találatig), windup, mul (sebzésszorzó), mode }
+    force(s, slot, o) {
+      const f = this.act(s);
+      if (!this.canAct(f)) return null;
+      const move = slot === 'super' ? f.sup : f.moves[slot].m;
+      if (slot === 'super') f.superM = 0;
+      f.blocking = false;
+      const lead = move.kind === 'beam' ? 0.08 : move.kind === 'slam' ? 0.2 : move.kind === 'shot' || (move.kind === 'multi' && !move.melee) ? 0.3 : 0.12;
+      this.startAction(f, move, slot === 'super', slot, Object.assign({}, o, { windup: o.at != null ? Math.max(0.08, o.at - lead) : o.windup }));
+      return f.action;
+    }
+    // mozdulat nélküli találat (eltalált lövedék, meteor)
+    poke(s, slot, power, o) {
+      const f = this.act(s), d = this.act(1 - s);
+      if (!this.started || this.winner != null || !f.alive || !d.alive) return false;
+      const move = f.moves[slot].m;
+      this.resolveHit(f, Object.assign({ move, hits: [0], isSuper: false, kind: move.kind, melee: false, slot, mul: (power * (move.hits || 1)) / move.power }, o), 0);
+      return true;
+    }
+
+    startAction(f, move, isSuper, slot, o) {
+      const a = Object.assign({ move, t: 0, windup: move.windup, hits: [], hi: 0, launched: false, isSuper, kind: move.kind, slot }, o);
+      if (a.windup == null) a.windup = move.windup;
+      move = Object.assign({}, move, { windup: a.windup });
       if (isSuper) {
         const side = this.sides[f.side];
         const partner = side.fighters.find((o) => o !== f && o.alive && TT.comboOf(f.id, o.id));
@@ -102,7 +124,7 @@
       a.melee = move.kind === 'melee' || !!move.melee;
       a.end = a.hits[a.hits.length - 1] + (a.melee ? 0.34 : 0.24);
       f.action = a;
-      this.emit('windup', { f, move, a });
+      this.emit('windup', { f, move: a.move, a });
     }
 
     setBlock(s, on) {
@@ -194,21 +216,27 @@
       const typeM = TT.typeMult(att.fig.type, def.fig.type);
       const rarM = TT.rarityMult(att.fig.rarity, def.fig.rarity);
       // szerencse: kitérés
-      if (def.passive === 'lucky' && !def.blocking && Math.random() < 0.1) {
+      if (a.res === 'dodge' || (def.passive === 'lucky' && !def.blocking && Math.random() < 0.1)) {
         this.emit('dodge', { att, def, move, a, hitIdx });
         return;
       }
-      let crit = Math.random() < (move.crit || (att.fig.type === 'speed' ? 0.1 : 0.06)) + (att.passive === 'crit' ? 0.12 : 0);
+      let crit = a.crit || Math.random() < (move.crit || (att.fig.type === 'speed' ? 0.1 : 0.06)) + (att.passive === 'crit' ? 0.12 : 0);
       let dmg = per * 1.35 * att.st.lf * Math.pow(att.st.atk / def.st.def, 0.6) * typeM * rarM * atkMul * defMul * U.rand(0.92, 1.08);
       if (crit) dmg *= 1.5;
       if (att.passive === 'berserk' && att.hp < att.maxHp * 0.35) dmg *= 1.3;
       if (def.passive === 'armor') dmg *= 0.88;
       if (a.combo) dmg *= 1.3;
+      if (a.mul != null) dmg *= a.mul;
       let perfect = false, blocked = false, broke = false;
-      if (def.blocking) {
-        if (def.blockT <= def.pw || def.perfectChain) {
+      if (a.res === 'block') {
+        // harcmódban a mozdulat dönti el, sikerült-e a védés
+        blocked = true;
+        dmg *= 0.3;
+        crit = false;
+      } else if (def.blocking || a.res === 'perfect') {
+        if (a.res === 'perfect' || def.blockT <= def.pw || def.perfectChain) {
           perfect = true;
-          def.perfectChain = true;
+          def.perfectChain = def.blocking;
           dmg *= a.isSuper ? 0.2 : 0;
           crit = false;
           def.superM = Math.min(100, def.superM + 12);
@@ -592,9 +620,15 @@
         TT.ui.say(en.intro, () => this.startVs());
       } else this.startVs();
       if (p.tutorial) this.c.aiPaused = true;
-      this.speed = TT.settings.battleSpeed || 1;
+      // harcmód: minden ellenfélnek saját, ujjal játszható szabálya van (modes.js)
+      this.modes = TT.modesFor ? TT.modesFor(en, p) : ['cards'];
+      this.modeI = 0;
+      this.mode = null;
+      this.how = false;
+      this.speed = this.modes[0] === 'cards' ? TT.settings.battleSpeed || 1 : 1;
       this.auto = false;
-      if (TT.settings.autoBattle && !p.tutorial) this.setAuto(true);
+      // a mentett AUTO csak a kártyás harcban kapcsol be magától: a többi módot érdemes kézzel játszani
+      if (TT.settings.autoBattle && !p.tutorial && this.modes.every((m) => m === 'cards')) this.setAuto(true);
     },
     startVs() {
       this.state = 'vs';
@@ -634,8 +668,10 @@
           if (d.a.isSuper) {
             if (f.side === 0) TT.save.stats.supers = (TT.save.stats.supers || 0) + 1;
             TT.audio.sfx('super');
-            this.superCine = { f, t: 0 };
-            TT.slowmo(0.35, 0.5);
+            if (!d.a.mode) {
+              this.superCine = { f, t: 0 };
+              TT.slowmo(0.35, 0.5);
+            }
           } else TT.audio.sfx('windup');
           TT.audio.voice(f.id, 'attack', d.a.isSuper ? 1 : 0.4);
           this.banners.push({ f, text: d.a.combo ? `KOMBÓ: ${d.a.combo.name}!` : d.move.name, t: 0, dur: d.a.windup + 0.5, color: d.a.isSuper ? '#ffd23f' : '#ffffff', sup: d.a.isSuper });
@@ -699,7 +735,7 @@
             TT.audio.sfx('block');
             TT.fx.text(hx, hy - 40, 'BLOKK ' + dmg, { color: '#b8c2cc', tsize: 22 });
             // a játékosnak megmutatjuk, miért nem lett tökéletes: túl korán nyomta le
-            if (def.side === 0 && d.hitIdx === 0) TT.fx.text(hx, hy - 78, 'Túl korán! Nyomd, amikor zöld', { color: '#ffd23f', tsize: 17, vy: -50 });
+            if (def.side === 0 && d.hitIdx === 0 && !a.res) TT.fx.text(hx, hy - 78, 'Túl korán! Nyomd, amikor zöld', { color: '#ffd23f', tsize: 17, vy: -50 });
             fx2.burst(hx - (def.side === 0 ? -1 : 1) * 30, hy, 8, { color: '#d8e0ff', shape: 'spark', speed: 220, size: 5, life: 0.3 });
             def.kbT = KNOCK_T;
             def.kbA = 7;
@@ -802,6 +838,8 @@
           setTimeout(() => TT.scene === this && TT.audio.sfx('land'), 180);
           TT.audio.voice(d.to.id, 'enter', 0.8);
           this.layout(d.side);
+          // vegyes harc: minden új ellenféllel új szabály jön
+          if (d.side === 1 && this.modes.length > 1 && !d.from.alive) this.nextMode();
           fx2.burst(d.to.tx, d.to.ty - 50, 12, { color: '#ffffff', shape: 'circle', speed: 160, size: 6, life: 0.4 });
           break;
         case 'ready':
@@ -817,6 +855,7 @@
           }
           break;
         case 'end':
+          if (this.mode) this.mode.stop();
           this.state = 'finish';
           this.t = 0;
           this.tip = null;
@@ -913,6 +952,18 @@
         return;
       }
       if (!this.p.tutorial && (I.pressed('KeyT') || I.tapIn(L.auto.x, L.auto.y, L.auto.w, L.auto.h))) this.setAuto(!this.auto);
+      const md = this.live();
+      if (md) {
+        if (!this.p.noItems && I.tapIn(L.speed.x, L.speed.y, L.speed.w, L.speed.h)) {
+          this.openItems();
+          return;
+        }
+        for (const b of L.bench) if (I.tapIn(b.x, b.y, b.w, b.h)) {
+          if (!c.swap(0, b.k)) TT.audio.sfx('error');
+          else TT.save.stats.swaps = (TT.save.stats.swaps || 0) + 1;
+        }
+        return;
+      }
       if (I.pressed('KeyG') || I.tapIn(L.speed.x, L.speed.y, L.speed.w, L.speed.h)) {
         this.speed = this.speed > 1 ? 1 : 1.6;
         TT.settings.battleSpeed = this.speed;
@@ -1010,9 +1061,39 @@
       this.auto = on;
       this.c.ai[0] = on ? new AI(0.85, true) : null;
       if (!on) this.c.setBlock(0, false);
-      TT.settings.autoBattle = on;
-      TT.store.writeSettings();
+      if (this.mode) {
+        // AUTO alatt a csapat magától, kártyákkal harcol
+        this.mode[on ? 'stop' : 'start']();
+        this.speed = on ? TT.settings.battleSpeed || 1 : 1;
+      } else {
+        TT.settings.autoBattle = on;
+        TT.store.writeSettings();
+      }
       TT.audio.sfx('select');
+    },
+
+    // a most játszott harcmód (kártyás harcban és AUTO alatt nincs)
+    live() {
+      return this.mode && !this.auto && this.state === 'fight' ? this.mode : null;
+    },
+    modeDef(i) {
+      const m = TT.MODES && TT.MODES[this.modes[(i != null ? i : this.modeI) % this.modes.length]];
+      return m && m.cls ? m : null;
+    },
+    nextMode() {
+      this.setMode(this.modeI + 1);
+      const m = this.modeDef();
+      if (!m || this.auto) return;
+      this.showTip(`ÚJ SZABÁLY: ${m.name}! ${m.how[0]}`, 4.5);
+      if (!(TT.save.flags.modes || {})[m.key]) setTimeout(() => TT.scene === this && this.state === 'fight' && !TT.ui.overlayActive() && TT.showMode(m), 700);
+    },
+    setMode(i) {
+      if (this.mode) this.mode.stop();
+      this.modeI = i;
+      const m = this.modeDef();
+      this.mode = m ? new m.cls(this, m) : null;
+      if (this.mode && !this.auto) this.mode.start();
+      else this.c.aiPaused = !!this.p.tutorial;
     },
 
     // Figura-adatlap harc közben (a harc addig szünetel)
@@ -1102,8 +1183,9 @@
       TT.audio.sfx('pause');
       TT.ui.choose({
         title: 'Szünet',
-        options: [{ label: 'Folytatás', value: 'go' }, { label: this.p.noForfeit ? 'Feladás (nem lehet)' : 'Feladás', value: 'quit', color: '#e84545', disabled: !!this.p.noForfeit }],
+        options: [{ label: 'Folytatás', value: 'go' }].concat(this.live() ? [{ label: 'Hogyan kell játszani?', value: 'how', color: '#6c5ce7' }] : []).concat([{ label: this.p.noForfeit ? 'Feladás (nem lehet)' : 'Feladás', value: 'quit', color: '#e84545', disabled: !!this.p.noForfeit }]),
       }, (v) => {
+        if (v === 'how') TT.showMode(this.modeDef());
         if (v === 'quit') {
           this.c.winner = 1;
           this.onEvent('end', { winner: 1 });
@@ -1120,6 +1202,13 @@
       const paused = TT.ui.overlayActive();
       if (this.state === 'vs' && this.t > 0.5 && !paused && (TT.input.hit('ok') || TT.input.tapIn(TT.L, TT.TOP, TT.VW, TT.VH))) this.t = Math.max(this.t, this.vsT - 0.12);
       if (this.state === 'vs' && this.t > this.vsT) {
+        // új harcmódnál előbb megmutatjuk, mit kell csinálni
+        const nm = this.modeDef();
+        if (nm && !this.how && !(TT.save.flags.modes || {})[nm.key]) {
+          this.t = this.vsT;
+          if (!paused) TT.showMode(nm, () => { this.how = true; });
+          return;
+        }
         this.state = 'count';
         this.t = 0;
         TT.audio.sfx('countdown');
@@ -1127,6 +1216,7 @@
         if (this.t > 1.2 && !c.started) {
           c.started = true;
           this.state = 'fight';
+          this.setMode(0);
           TT.audio.music(this.tune || this.en.music || 'battle');
           TT.audio.sfx('go');
           TT.audio.voiceFrom(c.sides[0].fighters.map((f) => f.id), 'go', 1);
@@ -1141,6 +1231,7 @@
       } else if (this.state === 'fight') {
         if (!paused) {
           this.handleInput();
+          if (this.live()) this.mode.frame(dt);
           c.update(dt);
           if (this.p.tutorial && c.time > 14 && !this.tipsShown.swap) {
             this.tipsShown.swap = true;
@@ -1968,6 +2059,7 @@
     },
 
     drawTelegraph(ctx) {
+      if (this.live()) return;
       const inc = this.incoming();
       if (!inc) return;
       const { en, me, a, tt } = inc;
@@ -2181,7 +2273,10 @@
         });
       }
       if (this.state === 'fight') {
-        D.button(ctx, L.speed.x, L.speed.y, L.speed.w, L.speed.h, this.speed > 1 ? '×1.6' : '×1', { color: this.speed > 1 ? 'gold' : 'cream', size: 19 });
+        if (this.mode && !this.auto) {
+          const left = this.itemLimit - this.itemsUsed;
+          D.button(ctx, L.speed.x, L.speed.y, L.speed.w, L.speed.h, String(left), { color: left > 0 ? 'teal' : '#8d86a6', size: 19, icon: 'pizza', disabled: !this.itemLimit });
+        } else D.button(ctx, L.speed.x, L.speed.y, L.speed.w, L.speed.h, this.speed > 1 ? '×1.6' : '×1', { color: this.speed > 1 ? 'gold' : 'cream', size: 19 });
         if (!this.p.tutorial) D.button(ctx, L.auto.x, L.auto.y, L.auto.w, L.auto.h, 'AUTO', { color: this.auto ? 'green' : 'cream', size: 19, icon: false });
       }
       // ki kit kontráz most: élő jelző a felső gombok alatt (koppintásra a teljes táblázat)
@@ -2208,6 +2303,7 @@
     },
 
     drawControls(ctx) {
+      if (this.mode && !this.auto) return this.mode.paint(ctx);
       const c = this.c;
       const f = c.act(0);
       if (!f) return;
@@ -2421,6 +2517,19 @@
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
         D.text(ctx, 'VS', 0, 4, { size: 104, align: 'center', color: '#ffd23f', lw: 16, display: true });
+        ctx.restore();
+      }
+      // milyen szabállyal megy a harc
+      const md = this.modeDef();
+      if (md) {
+        const mk = U.ease.outBack(U.clamp((this.t - 0.25) / 0.35, 0, 1)), label = this.modes.length > 1 ? 'VEGYES HARC' : md.name;
+        const mw = D.measure(ctx, label, 26, true) + 96;
+        ctx.save();
+        ctx.translate(TT.W / 2, TT.TOP + 82);
+        ctx.scale(mk, mk);
+        D.card(ctx, -mw / 2, -26, mw, 48, { fill: D.PAL.cream, side: D.pal(md.color), r: 11, lip: 6, line: 4 });
+        D.icon(ctx, md.icon, -mw / 2 + 38, -2, 28, D.INK);
+        D.text(ctx, label, 22, -1, { size: 26, align: 'center', color: D.INK, stroke: false, display: true });
         ctx.restore();
       }
       if (this.t > 0.5 && !this.p.tutorial) D.text(ctx, 'Koppints az átugráshoz', R - 24, TT.TOP + 24, { size: 14, align: 'right', color: '#cfc4ff', alpha: 0.8 });
