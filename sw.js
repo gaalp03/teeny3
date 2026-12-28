@@ -1,6 +1,6 @@
 'use strict';
 // Offline gyorsítótár: a játék internet nélkül is fut, ha egyszer betöltötted.
-const CACHE = 'tt3-e7b8b5052a';
+const CACHE = 'tt3-0b2651ec88';
 const FILES = [
   "./",
   "index.html",

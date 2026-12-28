@@ -105,7 +105,7 @@
     { id: 'comics', kind: 'comics', x: 46, y: 21, w: 6, h: 4, door: [49, 25.6], name: 'Képregénybolt' },
     { id: 'factory', kind: 'factory', x: 73, y: 48, w: 7, h: 3, door: [76.5, 51.6], name: 'Menta Gyár' },
     { id: 'riddle', kind: 'riddle', x: 87, y: 33, w: 6, h: 4, door: [90, 37.6], name: 'Rébusz Torony' },
-    { id: 'arenas', kind: 'arenas', x: 67, y: 6, w: 5, h: 3, door: [69.5, 9.6], name: 'Arénakapu' },
+    { id: 'arenas', kind: 'arenas', x: 67, y: 6, w: 5, h: 3, door: [69.5, 9.6], reach: 62, name: 'Arénakapu' },
   ];
   // Jelölők a térképen (nem épületek): a Tükörvilág portálja a Torony szigetén, Trigon legyőzése után
   const LANDMARKS = [
@@ -147,7 +147,7 @@
   // NPC-k: talk = párbeszéd, trainer = edző azonosító
   const NPCS = [
     { id: 'cyborg_t', who: 'cyborg', x: 87.2, y: 12, trainer: 'tutorial', dir: 'left' },
-    { id: 'star_t', who: 'starfire', x: 81.6, y: 12.3, talk: 'starfire' },
+    { id: 'star_t', who: 'starfire', x: 82.2, y: 14, talk: 'starfire' },
     { id: 'bb_t', who: 'beastboy', x: 44, y: 27, talk: 'beastboy' },
     { id: 'raven_t', who: 'raven', x: 9, y: 35.5, talk: 'raven' },
     { id: 'silkie_t', who: 'silkie', x: 81, y: 14, talk: 'silkie' },

@@ -480,7 +480,7 @@
       }
       for (const b of W.buildings) {
         if (!b.door) continue;
-        list.push({ kind: 'door', b, x: b.door[0] * TS, y: b.door[1] * TS + 6, r: 34 });
+        list.push({ kind: 'door', b, x: b.door[0] * TS, y: b.door[1] * TS + 6, r: b.reach || 34 });
       }
       for (const h of W.hidden) {
         if (TT.save.found[h.id]) continue;
