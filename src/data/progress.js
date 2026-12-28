@@ -105,8 +105,109 @@
       reward: { coins: 3000, fig: 'brain', text: 'Legyőzted a Gonosz Testvériséget! Megkaptad Brain figuráját.' },
     },
   ];
+
+  // ---------- Aréna-sziget: öt pálya, az elejétől mind nyitva ----------
+  TT.ARENAS = [
+    {
+      id: 'ar_ship', name: 'Kalózhajó', color: '#4fb8ff', venue: 'arenas', bg: 'ship', minLvl: 1,
+      desc: 'Harc a fedélzeten, a tenger közepén. Itt érdemes kezdeni!',
+      matches: [
+        { name: 'Matróz Larry', who: 'larry', team: [T('larry', 1)], ai: 0.1, coins: 60, modes: ['sling'],
+          intro: [{ who: 'larry', text: 'Szia! Én vagyok a matróz! Vagy a kapitány? Mindegy, játsszunk ágyúgolyósat!' }],
+          outro: [{ who: 'larry', text: 'Hihi! Elsüllyedtem! Még egyszer!' }] },
+        { name: 'Billy, a legénység', who: 'billy', team: [T('billy', 2), T('gizmo', 1)], ai: 0.15, coins: 80, modes: ['crank'],
+          intro: [{ who: 'billy', text: 'Az egész legénység én vagyok! Meg én! Meg még ő is én vagyok!' }],
+          outro: [{ who: 'billy', text: 'Mind a tízen kikaptunk…' }] },
+        { name: 'Kalóz Aqualad', who: 'aqualad_pirate', team: [T('seemore', 2), T('aqualad_pirate', 3)], ai: 0.22, coins: 100, modes: ['rhythm'],
+          intro: [{ who: 'aqualad_pirate', text: 'A tenger az otthonom, a ritmusa pedig a fegyverem. Bírod a hullámokat?' }],
+          outro: [{ who: 'aqualad_pirate', text: 'Szép volt. A tenger is tapsol.' }] },
+      ],
+      boss: { name: 'Kalóz Robin kapitány', who: 'robin_pirate', team: [T('gizmo', 3), T('robin_pirate', 4)], ai: 0.28, coins: 180, music: 'boss', modes: ['sling', 'duel'],
+        intro: [{ who: 'robin_pirate', text: 'Arrr! Két Robin egy hajón? Az eggyel több a kelleténél! Kardot ránts!' }],
+        outro: [{ who: 'robin_pirate', text: 'Arrr… a hajó a tiéd, kapitány. De a kalapot megtartom!' }] },
+      reward: { coins: 250, fig: 'aqualad_pirate' },
+    },
+    {
+      id: 'ar_candy', name: 'Cukorkaország', color: '#ff8fc4', venue: 'arenas', bg: 'candy', minLvl: 4,
+      desc: 'Torta a színpad, nyalókák a fák. Édes, de ragadós csaták!',
+      matches: [
+        { name: 'Szakács Starfire', who: 'star_chef', team: [T('silkie', 4), T('star_chef', 4)], ai: 0.24, coins: 110, modes: ['match'],
+          intro: [{ who: 'star_chef', text: 'Üdvözöllek a konyhámban! Ma a menü: glorg-torta és egy barátságos vereség!' }],
+          outro: [{ who: 'star_chef', text: 'Csodás étvágyad van a győzelemre, barátom!' }] },
+        { name: 'Kitten', who: 'kitten', team: [T('killer_moth', 5), T('kitten', 5)], ai: 0.28, coins: 130, modes: ['swipe'],
+          intro: [{ who: 'kitten', text: 'Apuuu! Itt van valaki, és el akarja venni a nyalókámat!' }],
+          outro: [{ who: 'kitten', text: 'Ez nem ÉR! Megmondalak apunak!' }] },
+        { name: 'Mumbo cukrászdája', who: 'mumbo', team: [T('jinx', 6), T('seemore', 5), T('mumbo', 6)], ai: 0.32, coins: 150, modes: ['shell'],
+          intro: [{ who: 'mumbo', text: 'Melyik fánk alatt van a cukorka? Mumbo jumbo, figyelj jól!' }],
+          outro: [{ who: 'mumbo', text: 'A közönség tapsol… de nem nekem.' }] },
+      ],
+      boss: { name: 'Mother Mae-Eye', who: 'maeye', team: [T('mumbo', 7), T('kitten', 7), T('maeye', 8)], ai: 0.38, coins: 280, music: 'boss', modes: ['match', 'hypno', 'swipe'],
+        intro: [{ who: 'maeye', text: 'Gyertek ide, drágáim! Anyuci sütött pitét. Csak egy falat, és örökre itt maradtok!' }],
+        outro: [{ who: 'maeye', text: 'Hálátlan kölykök! Nincs több desszert!' }] },
+      reward: { coins: 450, fig: 'star_chef' },
+    },
+    {
+      id: 'ar_dino', name: 'Dínó-dzsungel', color: '#7bd65b', venue: 'arenas', bg: 'dino', minLvl: 8,
+      desc: 'Ősi kőkör a vulkán lábánál. A hosszúnyakú csak nézelődik.',
+      matches: [
+        { name: 'Gorilla Beast Boy', who: 'bb_gorilla', team: [T('mammoth', 8), T('bb_gorilla', 8)], ai: 0.34, coins: 170, modes: ['tug'],
+          intro: [{ who: 'bb_gorilla', text: 'Uh-uh! Kötélhúzás, haver! Csak kötél helyett sugárral!' }],
+          outro: [{ who: 'bb_gorilla', text: 'Oké, te vagy az alfa. Kérsz egy banánt?' }] },
+        { name: 'Terra', who: 'terra', team: [T('cinderblock', 9), T('terra', 9)], ai: 0.38, coins: 190, modes: ['crank'],
+          intro: [{ who: 'terra', text: 'Itt minden kő nekem dolgozik. Vigyázz a lábad elé!' }],
+          outro: [{ who: 'terra', text: 'Nem rossz! Ezt a követ megkapod emlékbe.' }] },
+        { name: 'Méregcsók', who: 'dc_ivy', team: [T('plasmus', 10), T('dc_swamp', 10), T('dc_ivy', 10)], ai: 0.42, coins: 220, modes: ['draw'],
+          intro: [{ who: 'dc_ivy', text: 'Rátapostál egy páfrányra. Ezt nem hagyhatom szó nélkül.' }],
+          outro: [{ who: 'dc_ivy', text: 'A növények rád szavaznak. Hihetetlen.' }] },
+      ],
+      boss: { name: 'Grodd gorilla', who: 'dc_grodd', team: [T('bb_gorilla', 11), T('mallah', 11), T('dc_grodd', 12)], ai: 0.48, coins: 400, music: 'boss', modes: ['tug', 'draw', 'dodge'],
+        intro: [{ who: 'dc_grodd', text: 'A dzsungelnek egy ura van, és az nem egy denevérjelmes kisfiú!' }, { who: 'robin', text: 'Ez nem is denevérjelmez!' }],
+        outro: [{ who: 'dc_grodd', text: 'Egy gyerek… egy játékfigurával… Senkinek egy szót se!' }] },
+      reward: { coins: 700, fig: 'terra' },
+    },
+    {
+      id: 'ar_moon', name: 'Holdbázis', color: '#b8c6ff', venue: 'arenas', bg: 'moon', minLvl: 12,
+      desc: 'Leszállópálya a Holdon, a Föld fényében. Kapcsold be a sisakod!',
+      matches: [
+        { name: 'Marsi Beast Boy', who: 'bb_martian', team: [T('gizmo', 12), T('bb_martian', 12)], ai: 0.42, coins: 230, modes: ['simon'],
+          intro: [{ who: 'bb_martian', text: 'Bip-bup! Marsi vagyok, dude! Ismételd el a jelemet, különben elviszünk mintának!' }],
+          outro: [{ who: 'bb_martian', text: 'Bup… a Mars megadja magát.' }] },
+        { name: 'Marsbéli Vadász', who: 'dc_martian', team: [T('dc_supergirl', 13), T('dc_martian', 13)], ai: 0.46, coins: 260, modes: ['meter'],
+          intro: [{ who: 'dc_martian', text: 'Én vagyok az IGAZI marsi. Mutasd, mennyi erő van benned, földi.' }],
+          outro: [{ who: 'dc_martian', text: 'Lenyűgöző. Meghívlak egy kekszre.' }] },
+        { name: 'Sinestro', who: 'dc_sinestro', team: [T('bumblebee', 14), T('drlight', 14), T('dc_sinestro', 14)], ai: 0.5, coins: 300, modes: ['dodge'],
+          intro: [{ who: 'dc_sinestro', text: 'Az űrben senki nem hallja, ahogy kikapsz.' }],
+          outro: [{ who: 'dc_sinestro', text: 'Ezt… mindenki hallotta.' }] },
+      ],
+      boss: { name: 'Blackfire', who: 'blackfire', team: [T('star_terrible', 15), T('dc_sinestro', 15), T('blackfire', 16)], ai: 0.55, coins: 550, music: 'boss', modes: ['simon', 'dodge', 'duel'],
+        intro: [{ who: 'blackfire', text: 'A húgom legjobb barátja! Micsoda kis hely ez a Hold, nem? Egyikünknek mennie kell.' }],
+        outro: [{ who: 'blackfire', text: 'Jó, tartsd meg a Holdat. Úgyis csupa por.' }] },
+      reward: { coins: 1000, fig: 'bb_martian' },
+    },
+    {
+      id: 'ar_neon', name: 'Neon Játékterem', color: '#ff5fd0', venue: 'arenas', bg: 'neon', minLvl: 16,
+      desc: 'Bekerültél a játékgépbe! Neonfények, pixelek, gyors ujjak.',
+      matches: [
+        { name: 'Retró Cyborg', who: 'cyborg_80s', team: [T('robin_80s', 16), T('cyborg_80s', 16)], ai: 0.48, coins: 320, modes: ['rhythm'],
+          intro: [{ who: 'cyborg_80s', text: 'Üdv a nyolcvanas években! Itt minden szintetizátorral jár. BOOYAH!' }],
+          outro: [{ who: 'cyborg_80s', text: 'GAME OVER… nekem. Dobj be még egy érmét!' }] },
+        { name: 'Radikális Raven', who: 'raven_rad', team: [T('star_rad', 17), T('raven_rad', 17)], ai: 0.52, coins: 360, modes: ['match'],
+          intro: [{ who: 'raven_rad', text: 'Hatvannégy pont, nyolc szín, nulla lelkesedés. Kezdjük.' }],
+          outro: [{ who: 'raven_rad', text: 'Új rekord. Hurrá. Vagy mi.' }] },
+        { name: 'Kid Flash', who: 'kidflash', team: [T('masymenos', 18), T('dc_flash', 18), T('kidflash', 18)], ai: 0.56, coins: 400, modes: ['duel'],
+          intro: [{ who: 'kidflash', text: 'Egy pislogás, és kész. Mármint te. Rajt!' }],
+          outro: [{ who: 'kidflash', text: 'Várj… te gyorsabb voltál? Ezt lassítva is kérem!' }] },
+      ],
+      boss: { name: 'Control Freak (végső szint)', who: 'controlfreak', team: [T('cyborg_3000', 19), T('boxbot', 19), T('controlfreak', 20)], ai: 0.62, coins: 750, music: 'boss', modes: ['rhythm', 'simon', 'meter'],
+        intro: [{ who: 'controlfreak', text: 'Üdv a VÉGSŐ SZINTEN! Itt én írom a szabályokat, és mind a csalókódot is tudom!' }],
+        outro: [{ who: 'controlfreak', text: 'Lehetetlen! Kikapott a végső főellenség! Hol a mentésem?!' }] },
+      reward: { coins: 1500, fig: 'cyborg_rad' },
+    },
+  ];
+
   TT.CUP = {};
   TT.CUPS.forEach((c, i) => { c.index = i; TT.CUP[c.id] = c; });
+  TT.ARENAS.forEach((c) => { TT.CUP[c.id] = c; });
 
   // ---------- Térképen lévő edzők ----------
   TT.TRAINERS = {
@@ -217,6 +318,8 @@
     const az = (w) => (/^[aáeéiíoóöőuúüű]/i.test(w) ? 'Az ' : 'A ') + w;
     const cup = TT.CUPS.find((c) => c.reward && c.reward.fig === id);
     if (cup) return `${az(cup.name)} megnyerésének jutalma a Csatakupolában.`;
+    const ar = TT.ARENAS.find((c) => c.reward.fig === id);
+    if (ar) return `${az(ar.name)} pálya végigjátszásáért az Aréna-szigeten (a Titánok Tornya mellett), vagy vakdobozból.`;
     const tr = Object.values(TT.TRAINERS).find((t) => t.reward && t.reward.figs && t.reward.figs.includes(id));
     if (tr) return `Jutalom ${tr.name} legyőzéséért.`;
     const ev = (TT.EVENTS || []).find((e) => e.reward === id);
@@ -362,6 +465,7 @@
   };
 
   TT.cupDone = (id) => !!(TT.save && TT.save.cups[id]);
+  TT.arenasDone = () => TT.ARENAS.filter((c) => TT.cupDone(c.id)).length;
   TT.cupsDone = () => TT.CUPS.filter((c) => TT.cupDone(c.id)).length;
 
   // Aktuális cél szövege a HUD-hoz

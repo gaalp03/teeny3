@@ -406,6 +406,30 @@
       g.arc(W / 2, H - 244, 8, 0, Math.PI * 2);
       fs(g, '#7bff9b', 3);
     },
+    arenas(g, W, H) {
+      for (const s of [0, 1]) {
+        const x = s ? W - 50 : 4;
+        box(g, x, 40, 46, H - 44, s ? '#3fa7ff' : '#ff4f5e', 5);
+        for (let i = 0; i < 3; i++) box(g, x, 62 + i * 40, 46, 16, '#fff6e6', 0, 2);
+        g.beginPath();
+        g.moveTo(x - 4, 42);
+        g.lineTo(x + 23, 4);
+        g.lineTo(x + 50, 42);
+        g.closePath();
+        fs(g, '#ffd23f', 3.5);
+      }
+      box(g, 44, 58, W - 88, H - 62, '#7a3ff0', 8);
+      g.beginPath();
+      g.arc(W / 2, H - 38, 28, Math.PI, 0);
+      g.lineTo(W / 2 + 28, H - 4);
+      g.lineTo(W / 2 - 28, H - 4);
+      g.closePath();
+      fs(g, '#2a1766', 4);
+      g.beginPath();
+      g.arc(W / 2, H - 32, 16, 0, Math.PI * 2);
+      fs(g, '#c08aff', 3);
+      sign(g, W / 2 - 46, 66, 92, 26, 'ARÉNÁK', '#ffffff', '#2a1766', 16);
+    },
     vault(g, W, H) {
       const wy = H - 128;
       // oromzat
@@ -444,7 +468,7 @@
     },
   };
 
-  const EXTRA_TOP = { house: 66, shop: 52, comics: 36, pizza: 46, dome: 150, tower: 180, hive: 70, vault: 62, factory: 80, riddle: 132 };
+  const EXTRA_TOP = { house: 66, shop: 52, comics: 36, pizza: 46, dome: 150, tower: 180, hive: 70, vault: 62, factory: 80, riddle: 132, arenas: 74 };
   const EXTRA_SIDE = { tower: 50 };
 
   B.sprite = function (b) {

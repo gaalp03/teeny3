@@ -639,6 +639,9 @@
           }
           TT.go('factory', { back });
           break;
+        case 'arenas':
+          TT.go('dome', { back, venue: 'arenas' });
+          break;
         case 'riddle':
           if (!TT.cupDone('east')) {
             TT.ui.say([{ who: 'dc_riddler', text: 'Hohó! A Rébusz Torony csak azoknak nyílik meg, akik megnyerték a Kelet Kupát. Gyere vissza, ha okosabb lettél!' }]);

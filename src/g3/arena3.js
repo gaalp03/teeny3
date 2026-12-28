@@ -836,6 +836,9 @@
     return grp;
   }
 
+  // az aréna-sziget pályái (arenas3.js) ezekből az elemekből épülnek
+  G.ARENAS = ARENAS;
+  G.arenaKit = { base, floor, cone, crowd, poly, ring };
   G.arenaBase = base;
   G.arenaFloor = floor;
   G.arenaCone = cone;

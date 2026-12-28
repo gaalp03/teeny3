@@ -1203,6 +1203,7 @@
       const moving = this.slide(dt);
       if (this.ph === 'play') {
         this.idleT += dt;
+        if (this.stale) this.refill();
         if (moving || this.q.length || this.me.action || this.foe.action) return;
         for (const t of this.taps()) {
           const i = this.cell(t.x, t.y);
@@ -1275,16 +1276,20 @@
         this.a = null;
         this.ph = 'play';
         this.idleT = 0;
-        if (!this.moveOf()) {
-          do {
-            for (let i = 0; i < COLS * ROWS; i++) this.gr[i] = this.mk(i, Math.floor(i / COLS) - ROWS);
-          } while (this.find().length || !this.moveOf());
-          this.say('ÚJ KÖVEK!', P.gold);
-        }
       }
+    }
+    // ha nincs több lehetséges lépés, új kövek hullanak (minden kör elején ellenőrizve)
+    refill() {
+      this.stale = false;
+      if (this.moveOf()) return;
+      do {
+        for (let i = 0; i < COLS * ROWS; i++) this.gr[i] = this.mk(i, Math.floor(i / COLS) - ROWS);
+      } while (this.find().length || !this.moveOf());
+      this.say('ÚJ KÖVEK!', P.gold);
     }
     pop(m) {
       this.dead = m;
+      this.stale = true;
       this.ph = 'pop';
       this.wt = 0.2;
       const by = [0, 0, 0, 0, 0], mul = 1 + (this.casc - 1) * 0.3, o = this.org(), f = this.me;

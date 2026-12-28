@@ -174,8 +174,10 @@
           if (uAlpha < 0.995 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > uAlpha) discard;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           if (uPaintK > 0.0) { float pl = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)); diffuseColor.rgb = mix(diffuseColor.rgb, uPaintC * (0.45 + 0.75 * sqrt(pl)), uPaintK); }
+          { float wl = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)); diffuseColor.rgb *= 1.0 - 0.36 * smoothstep(0.62, 0.98, wl); } // a hófehér részek ne égjenek ki
           diffuseColor.rgb *= uTint;`)
         .replace('#include <opaque_fragment>', `
+          { float mx = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); if (mx > 0.7) outgoingLight *= (0.7 + (mx - 0.7) / (1.0 + (mx - 0.7) * 2.2)) / mx; }
           float ttF = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.2);
           outgoingLight += uRimC * ttF * uRim;
           outgoingLight += diffuseColor.rgb * texture2D(uLm, (vWp.xz - uLmS.xy) * uLmS.zw).rgb * uLmK * uNight * 0.9;

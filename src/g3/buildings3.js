@@ -503,6 +503,46 @@
     out.lights.push([0, D / 2 + 1, 3.6, [0.35, 1, 0.5], 1.2], [-2.4, 1.6, 2.4, [0.6, 0.35, 1], 0.8]);
   };
 
+  // ---------- Arénakapu: diadalkapu két toronnyal, örvénylő bejárattal ----------
+  B.arenas = function (g, b, out) {
+    const D = b.h;
+    g.box(0, 0, 0, b.w - 0.05, 0.3, D - 0.1, '#4a3a86', { b: 0.06 });
+    for (const s of [-1, 1]) {
+      const c = s < 0 ? '#ff4f5e' : '#3fa7ff', x = s * 1.75;
+      for (let i = 0; i < 5; i++) g.cyl(x, 0.3 + i * 0.72, 0, 0.72, 0.7, 0.72, i % 2 ? '#fff6e6' : c, { seg: 18, cap: false });
+      g.cyl(x, 3.9, 0, 0.92, 0.92, 0.26, '#ffd23f', { seg: 18 });
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; g.box(x + Math.cos(a) * 0.76, 4.16, Math.sin(a) * 0.76, 0.3, 0.34, 0.3, '#fff6e6', { b: 0.04 }); }
+      g.cyl(x, 4.1, 0, 0.72, 0.04, 1.5, c, { seg: 18, cap: false });
+      g.cyl(x, 5.5, 0, 0.04, 0.04, 0.95, '#fff6e6', { seg: 6 });
+      g.box(x + 0.36, 6.0, 0, 0.68, 0.4, 0.05, '#ffd23f', { b: 0.01 });
+      win(g, x, 2.2, 0.5, 0.75, { z: 0.72, lit: 0.9, frame: '#ffd23f' });
+    }
+    // ív izzósorral
+    for (let i = 0; i < 11; i++) {
+      const a = Math.PI * (i / 10);
+      g.push(Math.cos(a) * 1.28, 1.85 + Math.sin(a) * 1.28, 0.1, 0, 1, 0, a);
+      g.box(0, -0.24, 0, 0.5, 0.48, 1.0, i % 2 ? '#7a3ff0' : '#8f5bff', { b: 0.06 });
+      g.mat(1.7, 0, 0);
+      g.ball(0, 0, 0.54, 0.09, i % 2 ? '#ffe95c' : '#ffffff', { seg: 7 });
+      g.mat(0, 0, 0);
+      g.pop();
+    }
+    for (const s of [-1, 1]) g.box(s * 1.28, 0.3, 0.1, 0.5, 1.5, 1.0, '#7a3ff0', { b: 0.06 });
+    // örvénylő bejárat
+    g.box(0, 0.3, -0.25, 2.2, 2.7, 0.3, '#2a1766', { b: 0.02 });
+    for (let k = 0; k < 4; k++) {
+      g.mat(1.2 + k * 0.22, 0, 0);
+      g.push(0, 1.62, -0.1 + k * 0.03, 0, 1, Math.PI / 2);
+      g.cyl(0, 0, 0, 1.02 - k * 0.24, 1.02 - k * 0.24, 0.03, ['#5a2ad8', '#8a4aff', '#c08aff', '#ffffff'][k], { seg: 24 });
+      g.pop();
+    }
+    g.mat(0, 0, 0);
+    for (let i = 0; i < 2; i++) g.box(0, 0.02, D / 2 - 0.1 + i * 0.26, 2.4 - i * 0.1, 0.24 - i * 0.12, 0.32, '#ffd23f', { b: 0.03 });
+    out.signs.push({ text: 'ARÉNÁK', x: 0, y: 3.72, z: 0.62, h: 0.66, bg: '#2a1766', border: '#ffd23f', color: '#ffffff', outline: '#120a2c', night: 1.7 });
+    out.spin.push({ kind: 'star', x: 0, y: 5.05, z: 0 });
+    out.lights.push([0, D / 2 + 1, 3.6, [0.65, 0.4, 1], 1.3]);
+  };
+
   // ---------- Házak és toronyházak ----------
   const PAL = [
     ['#f2a65a', '#ffffff', '#b5502f'], ['#7fc4e8', '#ffffff', '#3b5d9c'], ['#f28fae', '#fff5f8', '#8f3b66'], ['#a6d98a', '#ffffff', '#4a7d3a'],
@@ -605,8 +645,8 @@
     out.lights.push([0, (b.h - 0.4) / 2 + 1, 2.8, [0.8, 0.9, 1], 0.9]);
   }
   B.house = function (g, b, out) {
-    // a déli sorban alacsony házak (ne takarják az utat), az északi oldalon felhőkarcolók
-    if (b.y > 40) cottage(g, b, out, b.seed);
+    // délen és az Aréna-sziget előtt alacsony házak (ne takarják a kilátást), északnyugaton felhőkarcolók
+    if (b.y > 40 || b.x > 55) cottage(g, b, out, b.seed);
     else if (b.seed % 2) office(g, b, out, b.seed);
     else apartment(g, b, out, b.seed);
   };

@@ -211,6 +211,90 @@
     },
   };
 
+  // Az Aréna-sziget pályái egyszerű rajzolt változatban (ha a 3D ki van kapcsolva)
+  const blob = (g, x, y, r, c, k) => {
+    g.beginPath();
+    g.ellipse(x, y, r, r * (k || 1), 0, 0, Math.PI * 2);
+    g.fillStyle = c;
+    g.fill();
+  };
+  STATIC.ship = (g) => {
+    sky(g, '#3f95e6', '#d8f2ff');
+    blob(g, 160, 262, 120, '#5cb84f', 0.3);
+    blob(g, 800, 262, 150, '#5cb84f', 0.32);
+    g.fillStyle = '#2489c4';
+    g.fillRect(0, 262, W, 80);
+    for (const x of [190, 770]) {
+      g.fillStyle = '#7a4522';
+      g.fillRect(x - 10, 0, 20, 350);
+      for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#fff6e2' : '#d6343a'; g.fillRect(x - 108 + i * 36, 0, 36, 190); }
+    }
+    g.fillStyle = '#8f5329';
+    g.fillRect(0, 300, W, 14);
+    for (let x = 12; x < W; x += 40) g.fillRect(x, 300, 10, 48);
+    for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#b97a45' : '#c4864e'; g.fillRect(0, 345 + i * 33, W, 33); g.fillStyle = '#5b3013'; g.fillRect(0, 345 + i * 33, W, 3); }
+  };
+  STATIC.candy = (g) => {
+    sky(g, '#8fc2ff', '#ffe0f2');
+    ['#ff5f8f', '#ffd23f', '#5fd6a8', '#4fb8ff', '#b883ff', '#ff8c42', '#ff5f8f'].forEach((c, i) => blob(g, 40 + i * 150, 345, 110, c, 1.1));
+    for (const [x, c] of [[120, '#ff5f8f'], [330, '#4fb8ff'], [640, '#ffd23f'], [850, '#5fd6a8']]) {
+      g.fillStyle = '#fffdf6';
+      g.fillRect(x - 5, 150, 10, 200);
+      blob(g, x, 140, 48, c);
+      blob(g, x, 140, 30, '#ffffff');
+      blob(g, x, 140, 15, c);
+    }
+    g.fillStyle = '#e88ab8';
+    g.fillRect(0, 335, W, H - 335);
+    stage(g, '#ffd0e6', '#c23a80', '#ffffff');
+  };
+  STATIC.dino = (g) => {
+    sky(g, '#5fa8b0', '#ffe6a0');
+    g.beginPath();
+    g.moveTo(600, 330);
+    g.lineTo(715, 110);
+    g.lineTo(765, 110);
+    g.lineTo(890, 330);
+    g.closePath();
+    g.fillStyle = '#6a5a58';
+    g.fill();
+    blob(g, 740, 110, 26, '#ff7a2a', 0.4);
+    for (let i = 0; i < 12; i++) {
+      const x = 20 + i * 86;
+      g.fillStyle = '#7a5a38';
+      g.fillRect(x - 7, 150 + (i % 3) * 30, 14, 210);
+      for (let k = 0; k < 5; k++) { g.save(); g.translate(x, 152 + (i % 3) * 30); g.rotate(-2.6 + k * 0.52); blob(g, 38, 0, 42, k % 2 ? '#2f8f46' : '#43a84e', 0.22); g.restore(); }
+    }
+    g.fillStyle = '#4f7f3c';
+    g.fillRect(0, 335, W, H - 335);
+    stage(g, '#a8a888', '#566238', '#d8d8b8');
+  };
+  STATIC.moon = (g) => {
+    sky(g, '#03040f', '#1c2350');
+    const rnd = U.rng(4);
+    for (let i = 0; i < 120; i++) blob(g, rnd() * W, rnd() * 320, 0.6 + rnd() * 1.6, '#ffffff');
+    blob(g, 640, 120, 70, '#2f7fe0');
+    blob(g, 620, 105, 26, '#4fae52', 0.7);
+    blob(g, 665, 145, 20, '#4fae52', 0.6);
+    for (let i = 0; i < 8; i++) blob(g, 40 + i * 130, 350, 110, i % 2 ? '#7a7d98' : '#8a8da8', 0.5);
+    g.fillStyle = '#8286a4';
+    g.fillRect(0, 338, W, H - 338);
+    stage(g, '#5f6684', '#2d3350', '#4fd0ff');
+  };
+  STATIC.neon = (g) => {
+    sky(g, '#0a0326', '#7a1a78');
+    blob(g, W / 2, 250, 120, '#ff4fa0');
+    g.fillStyle = '#4a1060';
+    for (let i = 0; i < 6; i++) g.fillRect(W / 2 - 125, 232 + i * 20, 250, 4 + i * 1.6);
+    g.fillStyle = '#12062e';
+    g.fillRect(0, 330, W, H - 330);
+    g.strokeStyle = '#ff3fc8';
+    g.lineWidth = 2;
+    for (let i = -14; i <= 14; i++) { g.beginPath(); g.moveTo(W / 2 + i * 34, 330); g.lineTo(W / 2 + i * 150, H); g.stroke(); }
+    for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(0, 330 + i * i * 5); g.lineTo(W, 330 + i * i * 5); g.stroke(); }
+    stage(g, '#2b1a6a', '#1b0f45', '#25e6ff');
+  };
+
   BD.draw = function (ctx, kind, t) {
     kind = STATIC[kind] ? kind : 'dome';
     const custom = TT.custom && TT.custom.bg[kind];

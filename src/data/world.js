@@ -49,6 +49,13 @@
     disc(84.5, 10, 5.8, T.GRASS);
     disc(84.5, 10.5, 3.9, T.PLAZA);
     disc(15.5, 8, 6.6, T.MINT);
+    // Aréna-sziget: a kezdő sziget mellett, rövid hídon át
+    disc(69.5, 9.6, 5.3, T.SAND);
+    disc(69.5, 9.6, 4.5, T.GRASS);
+    disc(69.5, 11, 2.9, T.PLAZA);
+    rect(73, 11, 8, 2, T.BRIDGE, [T.WATER, T.SAND]);
+    rect(71, 11, 3, 2, T.PLAZA, [T.GRASS, T.SAND]);
+    rect(79, 11, 3, 2, T.PLAZA, [T.GRASS, T.SAND]);
     rect(83, 15, 2, 5, T.BRIDGE, [T.WATER, T.SAND, T.GRASS]);
     rect(15, 13, 2, 7, T.BRIDGE, [T.WATER, T.SAND]);
     rect(15, 15, 2, 4, T.BRIDGE);
@@ -98,6 +105,7 @@
     { id: 'comics', kind: 'comics', x: 46, y: 21, w: 6, h: 4, door: [49, 25.6], name: 'Képregénybolt' },
     { id: 'factory', kind: 'factory', x: 73, y: 48, w: 7, h: 3, door: [76.5, 51.6], name: 'Menta Gyár' },
     { id: 'riddle', kind: 'riddle', x: 87, y: 33, w: 6, h: 4, door: [90, 37.6], name: 'Rébusz Torony' },
+    { id: 'arenas', kind: 'arenas', x: 67, y: 6, w: 5, h: 3, door: [69.5, 9.6], name: 'Arénakapu' },
   ];
   // Jelölők a térképen (nem épületek): a Tükörvilág portálja a Torony szigetén, Trigon legyőzése után
   const LANDMARKS = [
@@ -121,6 +129,7 @@
     { kind: 'umbrella', x: 47, y: 58 }, { kind: 'umbrella', x: 58, y: 59 }, { kind: 'umbrella', x: 24, y: 58 },
     { kind: 'umbrella', x: 70, y: 58 },
     { kind: 'sign', x: 86.5, y: 13.4, text: 'Titánok Tornya' },
+    { kind: 'sign', x: 79.4, y: 13.2, text: '← Arénakapu' },
     { kind: 'portal', x: 88, y: 7, w: 1, h: 1 },
     { kind: 'sign', x: 89.3, y: 10.2, text: 'Tükörvilág' },
     { kind: 'sign', x: 17, y: 21.2, text: 'Mint Trezor' },

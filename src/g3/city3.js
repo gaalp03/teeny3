@@ -695,6 +695,11 @@
           for (const y of [0.13, -0.17]) g.cyl(Math.cos(a) * r, y, Math.sin(a) * r, 0.15, 0.15, 0.04, '#d8402a', { seg: 10 });
         }
         g.pop();
+      } else if (s.kind === 'star') {
+        const pts = [];
+        for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + (i / 10) * Math.PI * 2, r = i % 2 ? 0.36 : 0.8; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+        g.mat(1.25, 0, 0);
+        g.prism(pts, -0.16, 0.16, '#ffd23f');
       } else {
         // vastag kérdőjel gömbsorból
         g.mat(1.5, 0, 0);
@@ -711,7 +716,7 @@
       m.position.set(cx + s.x, s.y, cz + s.z);
       m.castShadow = true;
       this.scene.add(m);
-      this.spin.push({ m, sp: s.kind === 'pizza' ? 0.7 : 1.1, y: s.y, bob: s.kind === 'qmark' ? 0.18 : 0 });
+      this.spin.push({ m, sp: s.kind === 'pizza' ? 0.7 : 1.1, y: s.y, bob: s.kind === 'pizza' ? 0 : 0.18 });
     }
 
     // vidámparki móló északon: óriáskerék, sátrak

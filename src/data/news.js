@@ -2,8 +2,11 @@
 // Frissítések listája: NEM mondják el a karakterek; a „Frissítések” gombbal (főmenü, városi Menü) olvasható,
 // az új bejegyzéseket ÚJ jelzés mutatja. v: melyik verzióban jelent meg.
 (function (TT) {
-  TT.NEWS_VERSION = 85;
+  TT.NEWS_VERSION = 86;
   TT.NEWS = [
+    { v: 86, who: 'robin', text: 'ÖT ÚJ HARCI PÁLYA, az elejétől nyitva! A Titánok Tornya mellett, a hídon túl vár az Aréna-sziget: Kalózhajó, Cukorkaország, Dínó-dzsungel, Holdbázis és Neon Játékterem. Pályánként 3 meccs és egy főellenség, a végén figura a jutalom. Ha megnyerted, bármikor visszavághatnak!' },
+    { v: 86, who: 'cyborg', text: 'A Végtelen Aréna, a Túlélő Torna és a Heti kihívás meccsei mostantól körönként más pályán zajlanak.' },
+    { v: 86, who: 'raven', text: 'Javítva: a Kincses kirakó harcban elfogyhattak a lépések, és megállt a játék. Most ilyenkor új kövek hullanak.' },
     { v: 85, who: 'robin', text: 'HATALMAS FRISSÍTÉS! Az egész játék igazi 3D lett: a város, a Torony, a boltok, a minijátékok és minden harci pálya. Teljesen új a kinézet is, új gombokkal, a telefonod teljes képernyőjén.' },
     { v: 85, who: 'cyborg', text: 'Minden harc MÁS JÁTÉK! 13 új harcmód van: suhintós párbaj, pizzacsúzli, strandparti, kincses kirakó, varázsrajz, kódtörő, erőmérő, kurbliágyú, sugárhúzás, villámpárbaj, túlélő, hipnózis és a csuklyások keresője. Az elsőnél mindig megmutatjuk, mit kell csinálni, a nagy főellenfeleknél pedig figuránként változik a szabály. Ha inkább a régi kártyás harc kell: Beállítások → Harcok.' },
     { v: 85, who: 'raven', text: 'A Beállításokban állítható a Grafika. Ha akadna a telefonodon, vedd lejjebb. Az Auto magától is figyel rá.' },

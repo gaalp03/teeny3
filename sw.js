@@ -1,6 +1,6 @@
 'use strict';
 // Offline gyorsítótár: a játék internet nélkül is fut, ha egyszer betöltötted.
-const CACHE = 'tt3-1fb40d7a40';
+const CACHE = 'tt3-e7b8b5052a';
 const FILES = [
   "./",
   "index.html",
@@ -32,6 +32,7 @@ const FILES = [
   "src/engine/util.js",
   "src/g3/actor.js",
   "src/g3/arena3.js",
+  "src/g3/arenas3.js",
   "src/g3/buildings3.js",
   "src/g3/city3.js",
   "src/g3/core3.js",
