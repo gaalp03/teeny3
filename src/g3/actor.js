@@ -340,7 +340,6 @@
       this.body.rotation.x = (run ? 0.17 : 0.08) * k;
       const sq = 1 - (1 - s) * (1 - s) * 0.09 * k;
       this.body.scale.set(1 + (1 - sq) * 0.7, sq, 1 + (1 - sq) * 0.7);
-      if (this.blob) this.blob.material = this.blob.material;
     }
 
     set flash(v) { this.u.uFlash.value = v; }

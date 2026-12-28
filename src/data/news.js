@@ -2,8 +2,11 @@
 // Frissítések listája: NEM mondják el a karakterek; a „Frissítések” gombbal (főmenü, városi Menü) olvasható,
 // az új bejegyzéseket ÚJ jelzés mutatja. v: melyik verzióban jelent meg.
 (function (TT) {
-  TT.NEWS_VERSION = 84;
+  TT.NEWS_VERSION = 85;
   TT.NEWS = [
+    { v: 85, who: 'robin', text: 'HATALMAS FRISSÍTÉS! Az egész játék igazi 3D lett: a város, a Torony, a boltok, a minijátékok és minden harci pálya. Teljesen új a kinézet is, új gombokkal, a telefonod teljes képernyőjén.' },
+    { v: 85, who: 'cyborg', text: 'Minden harc MÁS JÁTÉK! 13 új harcmód van: suhintós párbaj, pizzacsúzli, strandparti, kincses kirakó, varázsrajz, kódtörő, erőmérő, kurbliágyú, sugárhúzás, villámpárbaj, túlélő, hipnózis és a csuklyások keresője. Az elsőnél mindig megmutatjuk, mit kell csinálni, a nagy főellenfeleknél pedig figuránként változik a szabály. Ha inkább a régi kártyás harc kell: Beállítások → Harcok.' },
+    { v: 85, who: 'raven', text: 'A Beállításokban állítható a Grafika. Ha akadna a telefonodon, vedd lejjebb. Az Auto magától is figyel rá.' },
     { v: 84, who: 'robin', text: 'Új pálya: a Rébusz Torony! A keleti parton álló toronyban sakkszerű, körökre osztott harc vár. Lépkedsz a táblán, a Rébusz főnököt pajzs védi, amíg mind a három kulcsmezőre rá nem léptél. Közben figyeld, melyik típus és ritkaság üt jobban kit. A térképen (M) most már a Tükörvilág portálja és a Rébusz Torony is meg van jelölve.' },
     { v: 83, who: 'raven', text: 'A Torony szigetén, a keleti parton megnyílt egy portál a Tükörvilágba. Ott másképp harcolsz: a felbukkanó jelekre kell koppintanod, pont amikor a kör rájuk ér. Három tükörkép vár, egyre gyorsabban. Nagyon nehéz. Aki végigviszi, megkapja a Tükör Raven figurát.' },
     { v: 82, who: 'cyborg', text: 'BOOYAH! 77 figura kapott FELTÖLTŐS támadást: 3 másodpercig tölt, de nagyon nagyot üt. Vigyázz, töltés közben nem tudsz blokkolni! Harcban felül látod, ki kit kontráz, és ha rákoppintasz, megnyílik a teljes ábra.' },

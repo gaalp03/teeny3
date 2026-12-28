@@ -206,7 +206,7 @@
       const a = U.clamp((this.t - 0.8) / 0.4, 0, 1);
       ctx.save();
       ctx.globalAlpha = a;
-      D.text(ctx, 'A Világliga — rajongói kiadás', TT.L + 46, 218, { size: 19, color: '#ffd9ec' });
+      D.text(ctx, 'A Világliga — rajongói kiadás', TT.L + 46, 218, { size: 19, color: '#fff3da', lw: 5 });
       const ev = TT.activeEvent();
       if (ev) D.banner(ctx, ev.name + ' esemény!', TT.R - 150, TT.BOT - 62, { size: 22, color: ev.color, tilt: -0.03 });
       ctx.restore();

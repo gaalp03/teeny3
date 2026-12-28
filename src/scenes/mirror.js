@@ -10,7 +10,6 @@
 (function (TT) {
   const U = TT.U;
   const D = TT.D;
-  const INK = '#1d1433';
   const AREA = { x0: 150, x1: 810, y0: 150, y1: 410 };
   const PERFECT = 0.075, GOOD = 0.17;
   const HOLD_T = 0.7;

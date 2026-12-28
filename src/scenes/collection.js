@@ -9,7 +9,6 @@
     const gx = TT.L + 18, dx = gx + GW + 20, dw = TT.R - 14 - dx, fw = U.clamp(dw * 0.46, 176, 300);
     return { gx, gh: TT.BOT - GY - 6, dx, dw, fw, tx: dx + fw + 8, tw: dw - fw - 14, fig: { x: dx, y: 66, w: fw, h: 236 } };
   };
-  const inRect = (r, x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 
   const scene = {
     enter(p) {

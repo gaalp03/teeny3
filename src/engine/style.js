@@ -208,7 +208,7 @@
   };
   // ikon a felirat alapján (a jelenetek külön is kérhetnek: o.icon)
   const AUTO = [
-    [/^vissza a város|^főmenü/i, 'home'], [/^(vissza$|mégse|maradok|később)/i, 'back'], [/^(kilép|kijárat|feladom|feladás)/i, 'door'], [/^(folytat|kezd|indulás|új játék|start)/i, 'play'],
+    [/^vissza a város|^főmenü/i, 'home'], [/^(vissza$|mégse|maradok|később)/i, 'back'], [/^(kilép|kijárat|feladom|feladás)/i, 'door'], [/^új játék/i, 'plus'], [/^(folytat|kezd|indulás|start)/i, 'play'],
     [/^(tovább|holnap)/i, 'next'], [/harc|visszavágó|támadás/i, 'fight'], [/beállít|nehézség|takarék/i, 'gear'], [/frissít/i, 'news'], [/betölt|beilleszt|fájl/i, 'load'], [/mentés|export/i, 'save'],
     [/csapatkód|másol/i, 'copy'], [/csapat|gyűjtemény|figurák/i, 'team'], [/^újra|pörgess? újra/i, 'again'], [/pörgesd|kerék/i, 'wheel'], [/érme|dobozok?$/i, 'coin'], [/^kész|^rendben|^igen/i, 'check'],
     [/súgó|segít/i, 'help'], [/festés|szín/i, 'brush'], [/^kép$/i, 'photo'], [/^nagy$/i, 'zoom'], [/^törl|^bezár/i, 'close'], [/kontráz/i, 'versus'], [/legerősebb|legjobb|szuper/i, 'star'], [/edzés|vizsga|óra/i, 'train'],
@@ -352,7 +352,7 @@
     ctx.rotate(t);
     ctx.translate(-cx, -cy);
     D.slab(ctx, x, y, w, h, { fill: c, lip: Math.max(4, size * 0.13), line: Math.max(3, size * 0.1), r: 6, k: h * 0.05 });
-    D.text(ctx, str, cx, cy + 1.5, { size, align: 'center', color: o.textColor || (dark(c) ? '#ffffff' : INK), stroke: false, display: true });
+    D.text(ctx, str, cx, cy + 1.5, { size, align: 'center', color: dark(c) ? (o.textColor && !dark(o.textColor) ? o.textColor : '#ffffff') : INK, stroke: false, display: true });
     ctx.restore();
     return { x, y, w, h };
   };

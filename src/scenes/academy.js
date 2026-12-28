@@ -85,7 +85,7 @@
       this.pending = p.res || null;
     },
 
-    exit() {
+    leave() {
       TT.audio.sfx('door');
       TT.go('world', { pos: this.p.back, dir: 'down' });
     },
@@ -251,7 +251,7 @@
         case 'exam': this.openExam(); break;
         case 'detention': this.openDetention(); break;
         case 'board': this.openBoard(); break;
-        case 'door': this.exit(); break;
+        case 'door': this.leave(); break;
         default: break;
       }
     },
@@ -287,7 +287,7 @@
       const I = TT.input;
       const pl = this.pl;
       if (I.hit('back') && !TT.ui.overlayActive()) {
-        this.exit();
+        this.leave();
         return;
       }
       let mx = 0, my = 0;
@@ -326,7 +326,7 @@
         else pl.dir = my > 0 ? 'down' : 'up';
         pl.walk += dt * 11;
         if (pl.y >= FLOOR.y1 - 1 && Math.abs(pl.x - 480) < 50 && my > 0.5) {
-          this.exit();
+          this.leave();
           return;
         }
       }
@@ -548,7 +548,7 @@
         D.tag(ctx, p.label, q.x, q.y + Math.sin(TT.time * 6) * 2, { size: 17, key: touch ? null : 'E' });
       }
       if (touch) {
-        D.roundButton(ctx, TT.R - 92, TT.BOT - 92, 50, 'A', { color: '#ff5a2a', alpha: p ? 1 : 0.55, size: 36 });
+        D.roundButton(ctx, TT.R - 92, TT.BOT - 92, 50, '', { color: p ? 'red' : 'cream', icon: TT.promptIcon(p), alpha: p ? 1 : 0.55 });
         if (this.joy) TT.drawJoy(ctx, this.joy);
       }
       TT.fx.draw(ctx, 1);

@@ -679,7 +679,7 @@
       const w = this.wall, mid = (this.X0 + this.X1) / 2;
       if (w && !w.on) {
         const a = this.scr(w.s ? mid : this.X0 - 0.5, 0, 1.0), b = this.scr(w.s ? this.X1 + 0.5 : mid, 0, 1.0), c = this.scr(0, 0, -0.8);
-        ctx.fillStyle = `rgba(255,50,20,${0.35 + 0.25 * Math.sin(TT.time * 20)})`;
+        ctx.fillStyle = `rgba(255,50,20,${0.42 + 0.16 * Math.sin(TT.time * 14)})`;
         ctx.fillRect(a.x, c.y, b.x - a.x, a.y - c.y);
         this.label(ctx, w.s ? 'LÁNGFAL! FUSS BALRA!' : 'LÁNGFAL! FUSS JOBBRA!', TT.TOP + 170, '#ffb0a4');
         TT.modeKit.arrow(ctx, (a.x + b.x) / 2, TT.BOT - 60, 74, w.s ? 3 : 1, P.red);
@@ -1470,7 +1470,7 @@
 
   // egyensúly (szimulált harcokból): [saját ütések, ellenfél ütései]
   const BAL = {
-    swipe: [1.1, 1.15], hypno: [1.15, 1.15], rhythm: [0.85, 0.8], sling: [0.68, 1.1], match: [1.2, 1.15], meter: [0.8, 1], simon: [1.25, 1.2],
+    swipe: [1.1, 1.15], hypno: [1.15, 1.15], rhythm: [0.9, 0.58], sling: [0.68, 0.9], match: [1.2, 1.15], meter: [0.8, 1], simon: [1.25, 1.2],
     draw: [0.85, 1.2], dodge: [0.95, 1.1], crank: [0.58, 1.15], duel: [1.05, 1.15], tug: [1, 1.25], shell: [1.1, 1],
   };
   for (const k of Object.keys(BAL)) TT.MODES[k].bal = BAL[k];

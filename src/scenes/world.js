@@ -1263,13 +1263,26 @@
         g.pitch = 0.6;
         g.yaw = 0;
       }
+      // térkép: a kamera a város fölé emelkedik
+      const map = this.showMap;
+      if (map) {
+        g.x = W.MW / 2;
+        g.z = W.MH / 2 + 3;
+        g.y = 0;
+        g.pitch = 1.06;
+        g.yaw = 0;
+        g.dist = Math.max(118, 178 / (TT.VW / TT.VH));
+      }
+      const up = U.clamp((C.look.dist - 20) / 70, 0, 1);
+      C.scene.fog.near = U.lerp(30, 260, up);
+      C.scene.fog.far = U.lerp(120, 700, up);
       if (this.snap3) {
         this.snap3 = false;
         C.snap();
       } else C.placeCam(dt);
       C.tick(dt, {
-        dark: this.darkness(), storm: weather === 'storm' ? 1 : weather === 'rain' ? 0.55 : 0, rain: weather !== 'clear' && !xmas, snow: xmas,
-        portal: !!s.beaten.trigon,
+        dark: this.darkness(), storm: weather === 'storm' ? 1 : weather === 'rain' ? 0.55 : 0, rain: weather !== 'clear' && !xmas && !map, snow: xmas && !map,
+        portal: !!s.beaten.trigon, shadowExt: up > 0.3 ? 62 : 0,
       });
       const near = (x, z, m) => Math.abs(x - C.look.x) < 13 + (m || 0) && z - C.look.z < 8 + (m || 0) && C.look.z - z < 17 + (m || 0);
 
@@ -1392,6 +1405,13 @@
     // ---------- Rajzolás ----------
     draw(ctx) {
       if (this.is3d()) {
+        if (this.showMap || this.mapK > 0) {
+          this.mapK = U.approach(this.mapK || 0, this.showMap ? 1 : 0, 0.05);
+          if (this.showMap) {
+            this.drawMap3(ctx);
+            return;
+          }
+        }
         this.drawMarks(ctx);
         TT.fx.draw(ctx, 0);
         this.drawPrompt(ctx);
@@ -1842,7 +1862,7 @@
       // érintéses vezérlők
       if (TT.input.isTouch()) {
         const a = L.a, I2 = TT.input;
-        D.roundButton(ctx, a.x, a.y, a.r, 'A', { color: '#ff6b35', alpha: this.prompt ? 1 : 0.6, size: 40, pressed: I2.holdIn && !!I2.holdIn(a.x - a.r, a.y - a.r, a.r * 2, a.r * 2) });
+        D.roundButton(ctx, a.x, a.y, a.r, '', { color: this.prompt ? 'red' : 'cream', icon: TT.promptIcon(this.prompt), alpha: this.prompt ? 1 : 0.55, pressed: I2.holdIn && !!I2.holdIn(a.x - a.r, a.y - a.r, a.r * 2, a.r * 2) });
         if (this.joy) {
           ctx.save();
           ctx.globalAlpha = 0.35;
@@ -1863,6 +1883,61 @@
       }
       this.toastY = null;
       if (this.showMap) this.drawMap(ctx);
+    },
+
+    // 3D térkép: névtáblák a felülnézeti város fölött, koppintásra gyors utazás
+    drawMap3(ctx) {
+      const TS = W.TS, k = U.ease.outCubic(U.clamp(this.mapK, 0, 1)), L = this.touchLayout();
+      this.toastY = null;
+      this.mapLabels = [];
+      ctx.save();
+      ctx.globalAlpha = k;
+      const dot = (x, y, color, icon, r) => {
+        const q = this.at2d(x * TS, y * TS, 1.4);
+        D.badge(ctx, q.x, q.y, '', { color, r: r || 10 });
+        if (icon) D.icon(ctx, icon, q.x, q.y, (r || 10) * 1.5, icon === 'star' ? D.INK : '#ffffff');
+      };
+      for (const t of W.toys) if (this.toyActive(t)) dot(t.x, t.y, 'pink', 'star', 8);
+      for (const it of this.eventItems()) dot(it.x + 0.5, it.y + 0.5, 'gold', 'star', 8);
+      for (const n of W.npcs) if (n.trainer && !TT.save.beaten[n.trainer] && this.npcVisible(n)) dot(n.x, n.y, 'red', 'fight', 12);
+      // névtáblák: ha kettő összeérne, a második feljebb csúszik
+      const placed = [];
+      const list = W.buildings.concat(W.landmarks.filter((l) => !l.req || l.req(TT.save))).filter((b) => b.name)
+        .map((b) => ({ b, q: this.at2d(b.door[0] * TS, (b.door[1] - 0.5) * TS, 2.6) })).sort((a, b) => b.q.y - a.q.y);
+      for (const { b, q } of list) {
+        const w = D.measure(ctx, b.name, 16) + 28, h = 30, x = U.clamp(q.x, TT.L + w / 2 + 8, TT.R - w / 2 - 8);
+        let y = q.y - 20;
+        for (let n = 0; n < 6 && placed.some((r) => Math.abs(r.x - x) < (r.w + w) / 2 + 6 && Math.abs(r.y - y) < h + 6); n++) y -= 12;
+        placed.push({ x, y, w });
+        const ok = this.canTravel(b);
+        this.mapLabels.push({ b, ok, x: x - w / 2, y: y - h / 2, w, h });
+        D.tag(ctx, b.name, x, y, { size: 16, color: ok ? D.PAL.blue : '#b9b0d0' });
+      }
+      const goal = TT.objectiveTarget();
+      if (goal) {
+        const q = this.at2d(goal.x * TS, goal.y * TS, 0.4), s = 1 + Math.sin(TT.time * 5) * 0.12;
+        D.star(ctx, q.x, q.y + 16, 19 * s, 9 * s, 5);
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = D.INK;
+        ctx.stroke();
+        ctx.fillStyle = D.PAL.gold;
+        ctx.fill();
+        D.text(ctx, 'CÉL', q.x, q.y + 45, { size: 17, align: 'center', color: D.PAL.gold, display: true });
+      }
+      const me = this.at2d(this.pl.x, this.pl.y, 0.5), bob = Math.abs(Math.sin(TT.time * 4)) * 8;
+      ctx.beginPath();
+      ctx.ellipse(me.x, me.y + 4, 13, 6, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(21,12,51,0.45)';
+      ctx.fill();
+      D.card(ctx, me.x - 19, me.y - 50 - bob, 38, 38, { fill: D.PAL.green, r: 11, lip: 4, line: 3 });
+      ctx.drawImage(TT.art.figureCanvas('robin', 96, { pedestal: false }), me.x - 22, me.y - 56 - bob, 44, 44);
+      D.banner(ctx, 'Térkép', TT.L + 100, TT.TOP + 34, { size: 30, color: '#33a9ff' });
+      D.button(ctx, L.map.x, L.map.y, L.map.w, L.map.h, '', { color: 'red', icon: 'close' });
+      const hint = 'Koppints egy KÉK helyre: máris ott vagy!', hw = D.measure(ctx, hint, 17) + 40;
+      D.card(ctx, TT.W / 2 - hw / 2, TT.BOT - 46, hw, 32, { fill: D.PAL.cream, r: 9, lip: 4, line: 3 });
+      D.text(ctx, hint, TT.W / 2, TT.BOT - 29.5, { size: 17, align: 'center', color: D.INK, stroke: false });
+      ctx.restore();
     },
 
     drawMap(ctx) {
@@ -1938,6 +2013,17 @@
   };
 
   // Beállítások ablak (bárhonnan hívható)
+  // a cselekvés-gomb ikonja: mit csinál, ha most megnyomod
+  TT.promptIcon = function (p) {
+    if (p && p.kind === 'door') return 'door';
+    if (p && p.kind === 'hidden') return 'star';
+    if (p && p.kind === 'npc' && p.n && p.n.trainer) return 'fight';
+    const l = p ? String(p.label || p.text || '') : '';
+    if (/besz|kérd|köszö/i.test(l)) return 'talk';
+    if (/harc|kihív|visszav/i.test(l)) return 'fight';
+    if (/belép|bemen|kijár|kimen|ajtó|lift|torony|kupola|bolt|pizz|trezor|akadém|gyár/i.test(l)) return 'door';
+    return p ? (p.n || p.npc || p.who ? 'talk' : 'door') : 'talk';
+  };
   TT.openSettings = function () {
     const st = TT.settings;
     const pct = (v) => Math.round(v * 100) + '%';
@@ -1949,19 +2035,21 @@
     const has3d = !!(TT.model3d && Object.keys(TT.model3d.models).length);
     TT.ui.choose({
       title: 'Beállítások',
-      buttonH: 40, width: 680, columns: 2, size: 17,
+      buttonH: 46, width: 740, columns: 2, size: 18,
       options: [
         { label: 'Zene: ' + pct(st.music), value: 'music' },
         { label: 'Hangeffektek: ' + pct(st.sfx), value: 'sfx' },
         { label: 'Szinkron (beszéd): ' + pct(st.voice != null ? st.voice : st.sfx), value: 'voice' },
         { label: 'Képernyőrázás: ' + (st.shake ? 'Be' : 'Ki'), value: 'shake' },
         { label: 'Nehézség: ' + ({ easy: 'Könnyű', normal: 'Normál', hard: 'Nehéz' }[st.difficulty || 'normal']), value: 'diff' },
+        { label: 'Harcok: ' + (st.classic ? 'mindig kártyás' : 'mindenhol más játék'), value: 'classic' },
+        { label: 'Grafika: ' + (st.g3 === false ? 'rajzolt (3D ki)' : { auto: 'Auto', ultra: 'Ultra', high: 'Magas', mid: 'Közepes', low: 'Alacsony' }[st.gfx || 'auto']), value: 'gfx' },
         { label: 'Napszak: ' + (st.dayNight === 'day' ? 'mindig nappal' : 'valós idő'), value: 'daynight' },
         { label: 'Időjárás: ' + (st.weather === 'off' ? 'mindig derült' : 'változó (eső, vihar)'), value: 'weather' },
         ...(has3d ? [{ label: '3D figurák: ' + (st.fig3d === false ? 'Ki (képek)' : 'Be'), value: 'fig3d' }] : []),
         { label: 'Harci zene: ' + (TT.custom.userMusic.battle ? 'saját' : st.battleMix === false ? 'egy szám' : st.battleMix === 'nbts' ? 'Night Begins To Shine' : 'vegyes (TT2)'), value: 'battlemusic' },
         { label: 'Takarékos mód (gyenge gépre): ' + (st.lite ? 'Be' : 'Ki'), value: 'lite' },
-        { label: 'Teljes képernyő', value: 'fs' },
+        ...(TT.input.phone ? [] : [{ label: 'Teljes képernyő', value: 'fs' }]),
         { label: 'Mentés exportálása', value: 'export' },
         { label: 'Kész', value: null, color: '#6c5ce7' },
       ],
@@ -1971,6 +2059,13 @@
       if (v === 'sfx') st.sfx = cycle(st.sfx);
       if (v === 'voice') st.voice = cycle(st.voice != null ? st.voice : st.sfx);
       if (v === 'shake') st.shake = !st.shake;
+      if (v === 'classic') st.classic = !st.classic;
+      if (v === 'gfx') {
+        const L = ['auto', 'ultra', 'high', 'mid', 'low', 'off'], c = st.g3 === false ? 'off' : st.gfx || 'auto', n = L[(L.indexOf(c) + 1) % L.length];
+        st.g3 = n !== 'off';
+        if (n !== 'off') st.gfx = n;
+        if (TT.g3 && TT.g3.refreshTier) TT.g3.refreshTier();
+      }
       if (v === 'fig3d') {
         st.fig3d = st.fig3d === false;
         TT.art.clearCache();

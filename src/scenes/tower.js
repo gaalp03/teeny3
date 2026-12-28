@@ -453,7 +453,7 @@
         D.tag(ctx, p.label, q.x, q.y + Math.sin(TT.time * 6) * 2, { size: 17, key: touch ? null : 'E' });
       }
       if (touch) {
-        D.roundButton(ctx, TT.R - 92, TT.BOT - 92, 50, 'A', { color: '#ff5a2a', alpha: p ? 1 : 0.55, size: 36 });
+        D.roundButton(ctx, TT.R - 92, TT.BOT - 92, 50, '', { color: p ? 'red' : 'cream', icon: TT.promptIcon(p), alpha: p ? 1 : 0.55 });
         if (this.joy) TT.drawJoy(ctx, this.joy);
       }
     },

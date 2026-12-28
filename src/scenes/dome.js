@@ -557,8 +557,8 @@
           });
           // típus-tipp az ellenfél ellen; heti kihívásnál a szabály szerinti csapat
           const ct = !wk && m.team.length && TT.counterType(m.team);
-          if (ct) D.tag(ctx, `Tipp: ${TT.TYPES[ct.counter].name} típus ellenük +30%`, M, py + h + 30, { size: 15, color: TT.TYPES[ct.counter].color });
-          if (wk) D.tag(ctx, wt.length ? 'Csapatod: ' + wt.map((id) => TT.FIG[id].short).join(', ') : 'Nincs a szabálynak megfelelő figurád!', M, py + h + 30, { size: 15, color: wt.length ? '#9be7ff' : '#ff8a80' });
+          if (ct) D.tag(ctx, `Tipp: ${TT.TYPES[ct.counter].name} típus ellenük +30%`, M, py + h - 6, { size: 15, color: TT.TYPES[ct.counter].color });
+          if (wk) D.tag(ctx, wt.length ? 'Csapatod: ' + wt.map((id) => TT.FIG[id].short).join(', ') : 'Nincs a szabálynak megfelelő figurád!', M, py + h - 6, { size: 15, color: wt.length ? '#9be7ff' : '#ff8a80' });
         }
       }
       // saját csapat kicsiben (heti kihívásnál a szabály szerinti csapat)
@@ -569,9 +569,9 @@
   };
 
   TT.use3d(scene, function (G) {
-    const V = new G.ArenaView({ key: this.venue === 'vault' ? 'vault' : 'dome', orbit: 0.1, blur: 0.4, cheer: 0.35, cam: { y: 1.3, pitch: 0.09, dist: 11.4 }, offX: 170 });
+    const V = new G.ArenaView({ key: this.venue === 'vault' ? 'vault' : 'dome', orbit: 0.1, blur: 0.4, cheer: 0.35, cam: { y: 1.55, pitch: 0.09, dist: 12.8 }, offX: 170 });
     V.sx = [-2.5, 0, 2.5];
-    V.spot = (i) => V.project(V.sx[i], 0, i === 1 ? 0.9 : 0);
+    V.spot = (i) => V.project(V.sx[i], 0, i === 1 ? 0.4 : 0);
     return V;
   }, function (V) {
     const L = this.lineup(), k = L.ids.join();
@@ -586,7 +586,7 @@
       if (!L.ids[i]) return V.drop('e' + i);
       const a = V.actor('e' + i, L.ids[i], { h: 1.95, paint: L.done ? TT.paintOf(L.ids[i]) : null });
       const e = U.clamp((V.pop - i * 0.1) / 0.35, 0, 1);
-      V.put(a, V.sx[i], i === 1 ? 0.9 : 0, -V.sx[i] * 0.06, (1 - U.ease.outBounce(e)) * 2.4);
+      V.put(a, V.sx[i], i === 1 ? 0.4 : 0, -V.sx[i] * 0.06, (1 - U.ease.outBounce(e)) * 2.4);
       a.root.visible = e > 0;
       a.setAnim({ name: L.done || (V.pop > 0.5 && V.pop < 1.5) ? 'cheer' : 'idle' });
     });

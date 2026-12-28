@@ -2303,7 +2303,10 @@
     },
 
     drawControls(ctx) {
-      if (this.mode && !this.auto) return this.mode.paint(ctx);
+      if (this.modeDef() && !this.auto) {
+        if (this.live()) this.mode.paint(ctx);
+        return;
+      }
       const c = this.c;
       const f = c.act(0);
       if (!f) return;
@@ -2321,7 +2324,6 @@
         const mv = card.mv, m = mv.m;
         const ready = mv.c >= 1;
         const { x, y, w, h } = card;
-        const k = 13;
         // a kész kártya kicsit kiemelkedik, a frissen megtelt megpattan
         this.cardPop = this.cardPop || [0, 0, 0];
         this.cardPop[i] = ready ? Math.min(1, this.cardPop[i] + 0.12) : 0;

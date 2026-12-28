@@ -12,6 +12,10 @@ Gyűjts Teeny figurákat, harcolj 3v3 csapatcsatákban a Csatakupolában, és á
   Menta-banda, valamint Mad Mod, Killer Moth és Larry), mind kódból rajzolva, 4 ritkasággal (Gyakori › Legendás › Epikus › Ritka › Gyakori, +15%) és 4 típussal (Erő › Tech › Misztikus › Gyorsaság › Erő, +30%)
 - **Csillagszint** a dupla figurákból, **csapatbónusz** azonos csapatú figurákkal, **barátság-kombók**
   (pl. Robin + Starfire szuper támadásnál a társ is beugrik), **passzív képességek**
+- **Teljesen 3D**: a város, a harci pályák, a belső terek, a minijátékok és a térkép is valós idejű WebGL2 (three.js), állítható
+  minőséggel (Beállítások → Grafika); ha a telefon nem bírja, a régi rajzolt megjelenítés is megmaradt
+- **13 ujjal játszható harcmód**: minden ellenfélnek saját szabálya van (suhintós párbaj, pizzacsúzli, strandparti, kirakó, varázsrajz,
+  kódtörő, erőmérő, kurbliágyú, sugárhúzás, villámpárbaj, túlélő, hipnózis, hol a csuklyás?), a főellenfeleknél figuránként vált
 - **Valós idejű harcrendszer**: töltődő támadások, blokk és *tökéletes blokk* (a zöld körnél),
   csere a pihenő figurákra, szuper támadás, állapotok (égés, méreg, kábulat, pajzs, erősítés…)
 - **Bejárható Jump City**: Titánok Tornya, Teeny Játékbolt, Csatakupola, Pizzéria, Képregénybolt,
@@ -101,7 +105,8 @@ index.html            belépési pont
 src/engine/           vászon, bemenet, hang, UI, mentés, saját textúrák
 src/data/             típusok, támadások, figurák, kupák/edzők, térkép
 src/art/              figura-, csempe-, épület- és háttérrajzolás
-src/scenes/           címképernyő, város, harc, bolt, Csatakupola, gyűjtemény, stáblista
+src/g3/               3D motor: renderelő, város, arénák, figurák, effektek, minijáték-színpadok
+src/scenes/           címképernyő, város, harc, bolt, Csatakupola, gyűjtemény, stáblista (modes.js, modes2.js: harcmódok)
 tools/extract_apk.py  textúra-kinyerő saját APK-hoz
 scripts/              www/ összeállítás és Android beállítás
 ```
